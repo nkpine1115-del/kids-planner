@@ -333,12 +333,12 @@
   }
 
   /* ---------------- render: today ---------------- */
-  var CHEERS = [
-    { max: 0, text: '첫 미션을 골라 볼까요?' },
-    { max: 49, text: '하나씩 하고 있어요. 잘하고 있어요!' },
-    { max: 99, text: '거의 다 왔어요! 조금만 더 힘내요 💪' },
-    { max: 100, text: '오늘 미션 모두 완료! 정말 멋져요 🎉' }
-  ];
+  function cheerFor(pct) {
+    if (pct >= 100) return '오늘 미션 모두 완료! 정말 멋져요 🎉 (+2⭐ 보너스)';
+    if (pct >= 50) return '거의 다 왔어요! 조금만 더 힘내요 💪';
+    if (pct > 0) return '하나씩 하고 있어요. 잘하고 있어요!';
+    return '첫 미션을 골라 볼까요?';
+  }
 
   function renderToday() {
     var k = todayKey();
@@ -359,11 +359,7 @@
     $('streakMini').textContent = '🔥 ' + streak + '일 연속';
 
     var cheer = $('todayCheer');
-    var msg = CHEERS[0].text;
-    for (var i = 0; i < CHEERS.length; i++) {
-      if (pct > CHEERS[i].max) msg = CHEERS[i].text;
-    }
-    if (pct >= 100) msg = '오늘 미션 모두 완료! 정말 멋져요 🎉 (+2⭐ 보너스)';
+    var msg = cheerFor(pct);
     cheer.textContent = msg;
     cheer.classList.toggle('is-full', pct >= 100);
 
