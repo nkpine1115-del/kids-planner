@@ -760,7 +760,6 @@
   /* ---------------- parent ---------------- */
   var unlocked = false;
   var pinBuffer = '';
-  var pinBusy = false;
 
   function renderPin() {
     var dots = $('pinDots').children;
@@ -770,7 +769,6 @@
   }
 
   function tryPin() {
-    if (pinBusy) return;
     if (pinBuffer.length < 4) {
       $('pinMsg').textContent = '숫자 4자리를 눌러 주세요.';
       return;
@@ -785,17 +783,13 @@
       renderParent();
       toast('부모님 모드로 들어왔어요.');
     } else {
-      pinBusy = true;
+      pinBuffer = '';
+      renderPin();
       $('pinMsg').textContent = 'PIN이 맞지 않아요. 다시 눌러 주세요.';
       var dots = $('pinDots');
       dots.classList.remove('shake');
       void dots.offsetWidth;
       dots.classList.add('shake');
-      setTimeout(function () {
-        pinBuffer = '';
-        renderPin();
-        pinBusy = false;
-      }, 420);
     }
   }
 
