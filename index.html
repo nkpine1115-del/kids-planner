@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFF9EE">
+<title>반짝 학습 플래너 · 우리 아이 셀프 관리</title>
+<meta name="description" content="7~8세 아이를 위한 학습·생활습관 미션, 주간 스티커판, 집중 타이머, 별 보상 가게가 한 페이지에 담긴 학습 플래너입니다.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="sky-glow" aria-hidden="true"></div>
+
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">🌟</span>
+      <div class="brand-text">
+        <h1>반짝 학습 플래너</h1>
+        <p id="todayDate" class="brand-sub">오늘도 반짝반짝!</p>
+      </div>
+    </div>
+    <div class="star-chip" id="starChip" title="지금 모은 별">
+      <span class="star-chip-icon" aria-hidden="true">⭐</span>
+      <b id="starBalance">0</b>
+      <span class="star-chip-label">개</span>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" aria-label="플래너 메뉴">
+    <button class="tab is-active" type="button" data-view="today" aria-controls="view-today" aria-selected="true">
+      <span class="tab-ico" aria-hidden="true">📋</span><span class="tab-txt">오늘 미션</span>
+    </button>
+    <button class="tab" type="button" data-view="week" aria-controls="view-week" aria-selected="false">
+      <span class="tab-ico" aria-hidden="true">📅</span><span class="tab-txt">주간 스티커</span>
+    </button>
+    <button class="tab" type="button" data-view="timer" aria-controls="view-timer" aria-selected="false">
+      <span class="tab-ico" aria-hidden="true">⏱️</span><span class="tab-txt">집중 타이머</span>
+    </button>
+    <button class="tab" type="button" data-view="shop" aria-controls="view-shop" aria-selected="false">
+      <span class="tab-ico" aria-hidden="true">🎁</span><span class="tab-txt">별 가게</span>
+    </button>
+    <button class="tab" type="button" data-view="parent" aria-controls="view-parent" aria-selected="false">
+      <span class="tab-ico" aria-hidden="true">🔒</span><span class="tab-txt">부모님</span>
+    </button>
+  </nav>
+
+  <main class="main">
+
+    <!-- 오늘의 미션 -->
+    <section class="view is-active" id="view-today" role="tabpanel" aria-label="오늘의 미션">
+      <div class="card today-card">
+        <div class="today-top">
+          <div>
+            <p class="kicker" id="todayKicker">오늘의 미션</p>
+            <h2 class="today-title">하나씩 해볼까요?</h2>
+          </div>
+          <div class="pct-badge" id="todayPct" aria-hidden="true">0%</div>
+        </div>
+        <div class="progress" role="progressbar" id="todayProgress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div class="progress-fill" id="todayBar" style="width:0%"></div>
+        </div>
+        <div class="today-meta">
+          <span class="muted" id="todaySummary">0 / 5 완료</span>
+          <span class="streak-mini" id="streakMini">🔥 0일 연속</span>
+        </div>
+        <p class="cheer" id="todayCheer">첫 미션을 골라 볼까요?</p>
+      </div>
+
+      <div class="section-head">
+        <h3>미션 목록</h3>
+        <span class="hint">카드를 눌러 체크!</span>
+      </div>
+      <div class="mission-list" id="missionList"></div>
+      <p class="empty" id="missionEmpty" hidden>아직 미션이 없어요. <b>부모님</b> 탭에서 미션을 추가해 주세요.</p>
+    </section>
+
+    <!-- 주간 스티커판 -->
+    <section class="view" id="view-week" role="tabpanel" aria-label="주간 스티커판" hidden>
+      <div class="card week-card">
+        <div class="week-nav">
+          <button class="icon-btn" type="button" id="weekPrev" aria-label="이전 주">‹</button>
+          <div class="week-title">
+            <p class="kicker">주간 스티커판</p>
+            <p class="week-range" id="weekRange">-</p>
+          </div>
+          <button class="icon-btn" type="button" id="weekNext" aria-label="다음 주">›</button>
+        </div>
+        <div class="week-grid" id="weekGrid"></div>
+        <div class="week-legend">
+          <span><i class="dot dot-perfect"></i>모두 완료</span>
+          <span><i class="dot dot-partial"></i>조금 완료</span>
+          <span><i class="dot dot-none"></i>아직</span>
+        </div>
+      </div>
+
+      <div class="card streak-card">
+        <div class="streak-fire" aria-hidden="true">🔥</div>
+        <div>
+          <p class="kicker">연속 달성</p>
+          <p class="streak-big"><b id="streakNumber">0</b>일</p>
+          <p class="muted" id="streakMsg">오늘 모든 미션을 해내면 연속 기록이 시작돼요!</p>
+        </div>
+      </div>
+
+      <div class="stat-row">
+        <div class="card stat">
+          <p class="muted">이번 주 모은 별</p>
+          <p class="stat-num">⭐ <b id="weekStars">0</b></p>
+        </div>
+        <div class="card stat">
+          <p class="muted">모두 완료한 날</p>
+          <p class="stat-num">🎉 <b id="weekPerfect">0</b>일</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 집중 타이머 -->
+    <section class="view" id="view-timer" role="tabpanel" aria-label="집중 타이머" hidden>
+      <div class="card timer-card">
+        <div class="timer-labels" id="timerLabels" role="group" aria-label="무엇을 할까요?"></div>
+        <div class="timer-dial">
+          <svg class="timer-ring" viewBox="0 0 240 240" aria-hidden="true">
+            <circle class="ring-bg" cx="120" cy="120" r="104"></circle>
+            <circle class="ring-fill" id="timerRing" cx="120" cy="120" r="104"></circle>
+          </svg>
+          <div class="timer-center">
+            <p class="timer-time" id="timerTime">10:00</p>
+            <p class="timer-caption" id="timerCaption">준비됐어요!</p>
+          </div>
+        </div>
+        <div class="timer-presets" role="group" aria-label="시간 고르기">
+          <button class="preset is-active" type="button" data-min="10">10분</button>
+          <button class="preset" type="button" data-min="20">20분</button>
+          <button class="preset" type="button" data-min="30">30분</button>
+        </div>
+        <div class="timer-controls">
+          <button class="btn btn-primary btn-big" type="button" id="timerStart">시작</button>
+          <button class="btn btn-ghost" type="button" id="timerReset">처음으로</button>
+        </div>
+        <p class="muted small center">끝나면 소리와 축하 효과가 나타나요 🎉</p>
+      </div>
+    </section>
+
+    <!-- 별 가게 -->
+    <section class="view" id="view-shop" role="tabpanel" aria-label="별 보상 가게" hidden>
+      <div class="card balance-card">
+        <div>
+          <p class="kicker">내 별</p>
+          <p class="balance-num">⭐ <b id="shopBalance">0</b></p>
+        </div>
+        <p class="muted small">미션 1개 = ⭐1<br>모든 미션 완료 보너스 = ⭐2</p>
+      </div>
+
+      <div class="section-head">
+        <h3>교환할 수 있어요</h3>
+        <span class="hint">부모님께 보여 주세요</span>
+      </div>
+      <div class="reward-grid" id="rewardGrid"></div>
+      <p class="empty" id="rewardEmpty" hidden>아직 보상이 없어요. <b>부모님</b> 탭에서 추가해 주세요.</p>
+
+      <div class="section-head">
+        <h3>교환 내역</h3>
+      </div>
+      <ul class="history" id="exchangeHistory"></ul>
+      <p class="empty" id="historyEmpty" hidden>아직 교환한 보상이 없어요.</p>
+    </section>
+
+    <!-- 부모님 관리 -->
+    <section class="view" id="view-parent" role="tabpanel" aria-label="부모님 관리" hidden>
+
+      <div class="card lock-card" id="lockCard">
+        <p class="lock-emoji" aria-hidden="true">🔒</p>
+        <h2>부모님 관리 모드</h2>
+        <p class="muted">미션·보상 관리와 별 조정을 할 수 있어요.<br>기본 PIN은 <b>0000</b> 입니다.</p>
+        <div class="pin-dots" id="pinDots" aria-live="polite"><i></i><i></i><i></i><i></i></div>
+        <div class="keypad" id="keypad">
+          <button type="button" data-key="1">1</button>
+          <button type="button" data-key="2">2</button>
+          <button type="button" data-key="3">3</button>
+          <button type="button" data-key="4">4</button>
+          <button type="button" data-key="5">5</button>
+          <button type="button" data-key="6">6</button>
+          <button type="button" data-key="7">7</button>
+          <button type="button" data-key="8">8</button>
+          <button type="button" data-key="9">9</button>
+          <button type="button" data-key="back" aria-label="한 글자 지우기">⌫</button>
+          <button type="button" data-key="0">0</button>
+          <button type="button" data-key="ok" class="key-ok">확인</button>
+        </div>
+        <p class="pin-msg" id="pinMsg">&nbsp;</p>
+      </div>
+
+      <div id="parentPanel" hidden>
+        <div class="parent-head">
+          <div>
+            <p class="kicker">부모님 관리 모드</p>
+            <h2>설정</h2>
+          </div>
+          <button class="btn btn-ghost btn-sm" type="button" id="lockNow">잠그기</button>
+        </div>
+
+        <div class="card panel-card">
+          <div class="panel-head">
+            <h3>오늘의 미션 관리</h3>
+            <span class="hint">아이 화면에 그대로 보여요</span>
+          </div>
+          <div class="edit-list" id="missionEditor"></div>
+          <div class="add-form">
+            <input class="in in-emoji" id="newMissionEmoji" type="text" maxlength="4" value="✨" aria-label="미션 이모지">
+            <input class="in" id="newMissionLabel" type="text" maxlength="40" placeholder="새 미션 (예: 줄넘기 100개)" aria-label="미션 내용">
+            <input class="in in-num" id="newMissionStars" type="number" min="1" max="9" value="1" aria-label="별 개수">
+            <button class="btn btn-primary btn-sm" type="button" id="addMission">추가</button>
+          </div>
+        </div>
+
+        <div class="card panel-card">
+          <div class="panel-head">
+            <h3>별 보상 관리</h3>
+            <span class="hint">별을 몇 개 모으면 교환할까요?</span>
+          </div>
+          <div class="edit-list" id="rewardEditor"></div>
+          <div class="add-form">
+            <input class="in in-emoji" id="newRewardEmoji" type="text" maxlength="4" value="🎁" aria-label="보상 이모지">
+            <input class="in" id="newRewardLabel" type="text" maxlength="40" placeholder="새 보상 (예: 영화 보기)" aria-label="보상 내용">
+            <input class="in in-num" id="newRewardCost" type="number" min="1" max="999" value="10" aria-label="필요한 별">
+            <button class="btn btn-primary btn-sm" type="button" id="addReward">추가</button>
+          </div>
+        </div>
+
+        <div class="card panel-card">
+          <div class="panel-head">
+            <h3>별 지급·초기화</h3>
+            <span class="hint">현재 ⭐ <b id="parentBalance">0</b></span>
+          </div>
+          <div class="star-tools">
+            <button class="btn btn-chip" type="button" data-grant="1">+1</button>
+            <button class="btn btn-chip" type="button" data-grant="2">+2</button>
+            <button class="btn btn-chip" type="button" data-grant="5">+5</button>
+            <button class="btn btn-chip" type="button" data-grant="-1">−1</button>
+            <input class="in in-num" id="customGrant" type="number" placeholder="직접" aria-label="직접 지급할 별">
+            <button class="btn btn-soft btn-sm" type="button" id="grantCustom">지급</button>
+          </div>
+          <div class="danger-row">
+            <button class="btn btn-ghost btn-sm" type="button" id="resetToday">오늘 기록만 초기화</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="resetStars">별 기록 초기화</button>
+            <button class="btn btn-danger-ghost btn-sm" type="button" id="resetAll">처음 상태로 되돌리기</button>
+          </div>
+        </div>
+
+        <div class="card panel-card">
+          <div class="panel-head">
+            <h3>잠금 PIN 바꾸기</h3>
+            <span class="hint">숫자 4자리</span>
+          </div>
+          <div class="add-form">
+            <input class="in in-num" id="newPin" type="password" inputmode="numeric" maxlength="4" placeholder="새 PIN 4자리" aria-label="새 PIN">
+            <button class="btn btn-primary btn-sm" type="button" id="savePin">저장</button>
+          </div>
+        </div>
+
+        <div class="card panel-card">
+          <div class="panel-head">
+            <h3>다른 기기로 옮기기</h3>
+            <span class="hint">PC ⇄ 폰</span>
+          </div>
+          <p class="muted small">이 페이지는 기기마다 따로 저장돼요. 아래 <b>백업 코드</b>를 복사해서 다른 기기의 같은 칸에 붙여넣으면 기록이 그대로 옮겨집니다. (코드는 비밀번호처럼 다뤄 주세요.)</p>
+          <label class="field-label" for="backupOut">내 백업 코드</label>
+          <textarea class="code-box" id="backupOut" readonly rows="3" spellcheck="false"></textarea>
+          <div class="row-btns">
+            <button class="btn btn-soft btn-sm" type="button" id="copyBackup">코드 복사</button>
+          </div>
+          <label class="field-label" for="backupIn">불러올 백업 코드</label>
+          <textarea class="code-box" id="backupIn" rows="3" spellcheck="false" placeholder="여기에 붙여넣기"></textarea>
+          <div class="row-btns">
+            <button class="btn btn-primary btn-sm" type="button" id="importBackup">불러오기</button>
+          </div>
+        </div>
+
+        <p class="foot-note">이 플래너의 기록은 이 브라우저에만 저장됩니다. 브라우저 기록·사이트 데이터를 지우면 함께 사라지니, 가끔 백업 코드를 남겨 주세요.</p>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-backdrop" data-modal-cancel></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h3 id="modalTitle">확인</h3>
+    <p id="modalBody"></p>
+    <div class="modal-btns">
+      <button class="btn btn-ghost" type="button" id="modalCancel" data-modal-cancel>취소</button>
+      <button class="btn btn-primary" type="button" id="modalOk">확인</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
