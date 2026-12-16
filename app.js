@@ -715,11 +715,12 @@
     var a = document.createElement('b');
     a.textContent = wonText(amount);
 
-    var s = document.createElement('span');
-    s.textContent = isFull ? '전액' : '별 ' + starsForWon(amount) + '개';
-
     b.appendChild(a);
-    b.appendChild(s);
+    if (isFull) {
+      var s = document.createElement('span');
+      s.textContent = '전액';
+      b.appendChild(s);
+    }
     return b;
   }
 
