@@ -16,10 +16,11 @@
     { emoji: '✍️', label: '독후감 쓰기', stars: 2 }
   ];
 
+  // 소원 보상 가격은 별 단가와 상관없이 원(₩)으로 고정해요. (별 값을 바꿔도 가격이 따라 오르지 않아요)
   var DEFAULT_REWARDS = [
-    { emoji: '📺', label: 'TV 보기', stars: 6 },
-    { emoji: '🏡', label: '친구네 놀러가기', stars: 30 },
-    { emoji: '✈️', label: '해외여행', stars: 200 }
+    { emoji: '📺', label: 'TV 보기', won: 300 },
+    { emoji: '🏡', label: '친구네 놀러가기', won: 1500 },
+    { emoji: '✈️', label: '해외여행', won: 10000 }
   ];
 
   // 예전 '별 가게' 기본 보상 — 이 조합이 그대로 남아 있으면 새 소원 보상으로 바꿔 드려요.
@@ -28,6 +29,8 @@
   var DEFAULT_WON_PER_STAR = 50;
   var MIN_WON_PER_STAR = 1;
   var MAX_WON_PER_STAR = 10000;
+  var MIN_REWARD_WON = 1;
+  var MAX_REWARD_WON = 1000000;
   var DEFAULT_SETTLE_LABEL = '용돈 정산';
 
   var TIMER_LABELS = ['📐 팩토연산', '📖 책 읽기', '✍️ 독후감', '🎧 영어 듣기'];
@@ -58,12 +61,12 @@
 
   /* ---------------- state ---------------- */
   function defaults() {
-    var st = { v: 1, missions: [], rewards: [], days: {}, log: [], pin: '0000', wonPerStar: DEFAULT_WON_PER_STAR, createdAt: Date.now() };
+    var st = { v: 2, missions: [], rewards: [], days: {}, log: [], pin: '0000', wonPerStar: DEFAULT_WON_PER_STAR, wonBalance: 0, createdAt: Date.now() };
     DEFAULT_MISSIONS.forEach(function (m, i) {
       st.missions.push({ id: 'm' + (i + 1), emoji: m.emoji, label: m.label, stars: m.stars });
     });
     DEFAULT_REWARDS.forEach(function (r, i) {
-      st.rewards.push({ id: 'r' + (i + 1), emoji: r.emoji, label: r.label, stars: r.stars });
+      st.rewards.push({ id: 'r' + (i + 1), emoji: r.emoji, label: r.label, won: r.won });
     });
     return st;
   }
@@ -73,6 +76,9 @@
   function normalize(raw) {
     var st = raw && typeof raw === 'object' ? raw : {};
     var out = defaults();
+
+    // 예전 기록에는 원(₩) 금액이 따로 없어요. 그때 쓰던 별 단가(없으면 기본 50원)로 원 금액을 채워 이어 갑니다.
+    var legacyRate = clamp(parseInt(st.wonPerStar, 10) || DEFAULT_WON_PER_STAR, MIN_WON_PER_STAR, MAX_WON_PER_STAR);
 
     out.missions = Array.isArray(st.missions) ? st.missions.filter(function (m) {
       return m && typeof m.label === 'string';
@@ -88,11 +94,18 @@
     out.rewards = Array.isArray(st.rewards) ? st.rewards.filter(function (r) {
       return r && typeof r.label === 'string';
     }).map(function (r, i) {
+      // 예전에는 '별 몇 개'로 가격을 매겼어요 → 그때 단가로 원 가격을 계산해 고정합니다. (6/30/200별 → 300/1,500/10,000원)
+      var won = parseInt(r.won, 10);
+      if (!(won > 0)) won = parseInt(r.price, 10);
+      if (!(won > 0)) {
+        var legacyStars = clamp(parseInt(r.stars, 10) || parseInt(r.cost, 10) || 1, 1, 9999);
+        won = legacyStars * legacyRate;
+      }
       return {
         id: typeof r.id === 'string' && r.id ? r.id : 'r' + (i + 1) + uid(),
         emoji: typeof r.emoji === 'string' && r.emoji ? r.emoji : '🎁',
         label: String(r.label).slice(0, 30),
-        stars: clamp(parseInt(r.stars, 10) || parseInt(r.cost, 10) || 1, 1, 9999)
+        won: clamp(won, MIN_REWARD_WON, MAX_REWARD_WON)
       };
     }) : out.rewards;
 
@@ -117,21 +130,32 @@
     out.log = Array.isArray(st.log) ? st.log.filter(function (e) {
       return e && typeof e === 'object' && typeof e.delta === 'number';
     }).map(function (e) {
+      var delta = Number(e.delta) || 0;
+      var rate = Number(e.rate) || 0;
+      var won = Number(e.won);
+      if (!isFinite(won)) won = 0;
+      // won 은 '그때 오간 원 금액'을 부호까지 그대로 담아요. (적립 +, 사용 −)
+      // 예전 기록은 적립 항목의 won 이 0이고, 사용 항목은 절댓값으로 저장돼 있어 부호를 맞춰 줍니다.
+      if (delta > 0 && !(won > 0)) won = delta * legacyRate;
+      else if (delta < 0 && won > 0) won = -won;
+      else if (delta < 0 && !(won < 0)) won = delta * legacyRate;
+      if (!(rate > 0)) rate = legacyRate;
       return {
         id: typeof e.id === 'string' ? e.id : uid(),
         ts: Number(e.ts) || Date.now(),
         date: typeof e.date === 'string' ? e.date : todayKey(),
-        delta: Number(e.delta) || 0,
+        delta: delta,
         reason: typeof e.reason === 'string' ? e.reason : 'manual',
         ref: typeof e.ref === 'string' ? e.ref : '',
         label: typeof e.label === 'string' ? e.label : '',
-        won: Number(e.won) || 0,
-        rate: Number(e.rate) || 0
+        won: Math.round(won),
+        rate: Math.round(rate)
       };
     }) : [];
 
     out.pin = (typeof st.pin === 'string' && /^\d{4}$/.test(st.pin)) ? st.pin : '0000';
     out.wonPerStar = clamp(parseInt(st.wonPerStar, 10) || DEFAULT_WON_PER_STAR, MIN_WON_PER_STAR, MAX_WON_PER_STAR);
+    out.wonBalance = Math.max(0, wonTotalOf(out.log));
     out.createdAt = Number(st.createdAt) || Date.now();
     return out;
   }
@@ -145,6 +169,7 @@
 
   var saveWarned = false;
   function save() {
+    state.wonBalance = Math.max(0, wonTotalOf(state.log));
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(state));
     } catch (e) {
@@ -180,9 +205,28 @@
   }
   function spendable() { return Math.max(0, balance()); }
 
-  // 돈은 별에서 바로 환산해요. 별 1개 = state.wonPerStar 원 → 잔액이 항상 정확히 맞아떨어집니다.
-  function wonOf(stars) { return stars * state.wonPerStar; }
-  function wonBalance() { return wonOf(spendable()); }
+  // 별과 용돈은 따로 관리해요.
+  // · 별 = 지금까지 모은 개수(미션 진행의 척도)
+  // · 원 = 적립·사용한 금액을 기록한 합계 → 별 단가를 바꿔도 이미 모인 용돈은 그대로예요.
+  function wonTotalOf(log) {
+    var s = 0;
+    (log || []).forEach(function (e) { s += Number(e.won) || 0; });
+    return Math.round(s);
+  }
+  function wonBalance() { return Math.max(0, wonTotalOf(state.log)); }
+  // 지금 단가로 이 금액이 별 몇 개쯤인지 (안내 문구용)
+  function starsAtRate(won) {
+    var rate = state.wonPerStar || DEFAULT_WON_PER_STAR;
+    return Math.max(1, Math.ceil((Number(won) || 0) / rate));
+  }
+  // 원을 쓰면 그만큼 별도 비율대로 줄어요. (전액을 쓰면 별도 0개)
+  function starsForWon(amt) {
+    var bal = wonBalance();
+    var stars = spendable();
+    if (!(amt > 0) || bal <= 0 || stars <= 0) return 0;
+    if (amt >= bal) return stars;
+    return Math.min(stars, Math.max(0, Math.round(stars * amt / bal)));
+  }
   function fmtNum(n) {
     var v = Math.round(Number(n) || 0);
     try { return v.toLocaleString('ko-KR'); } catch (e) { return String(v); }
@@ -206,7 +250,7 @@
     var nowPerfect = total > 0 && done >= total;
     var hadBonus = state.log.some(function (e) { return e.reason === 'perfect' && e.date === k; });
     if (nowPerfect && !hadBonus) {
-      addLog(2, 'perfect', k, '', '모든 미션 완료 보너스');
+      addLog(2, 'perfect', k, '', '모든 미션 완료 보너스', 2 * state.wonPerStar, state.wonPerStar);
       rec.perfect = true;
       return 'earned';
     }
@@ -454,7 +498,8 @@
       });
     } else {
       rec.done[id] = 1;
-      addLog(m.stars, 'mission', k, id, m.label);
+      // 그때의 별 단가로 원 금액을 계산해 함께 저장해요. 나중에 단가를 바꾸거나 체크를 풀어도 정확히 되돌아갑니다.
+      addLog(m.stars, 'mission', k, id, m.label, m.stars * state.wonPerStar, state.wonPerStar);
     }
 
     var perfectBefore = rec.perfect;
@@ -570,23 +615,22 @@
     renderBalance();
     $('walletWon').textContent = fmtNum(wonBalance());
     $('walletStars').textContent = spendable();
-    $('walletRate').textContent = '별 1개 = ' + wonText(rate);
-    $('settleHint').textContent = '현금으로 준 만큼 용돈에서 빠져요. (별 1개 = ' + wonText(rate) + ')';
+    $('walletRate').textContent = '별 1개 = ' + wonText(rate) + ' · 새 별부터';
+    $('settleHint').textContent = '현금으로 준 만큼 지금 모은 용돈에서 빠져요.';
     renderWishes();
     renderQuickAmounts();
     updateSettlePreview();
     renderWalletHistory();
   }
 
-  /* 소원 보상 — 돈 말고 아이가 갖고 싶은 것 */
+  /* 소원 보상 — 돈 말고 아이가 갖고 싶은 것. 가격은 원(₩)으로 고정이에요. */
   function renderWishes() {
-    var rate = state.wonPerStar;
     var bal = wonBalance();
     var grid = $('wishGrid');
     grid.textContent = '';
 
     state.rewards.forEach(function (r) {
-      var price = wonOf(r.stars);
+      var price = Math.round(Number(r.won) || 0);
       var affordable = bal >= price;
 
       var card = document.createElement('div');
@@ -606,7 +650,7 @@
 
       var starsEl = document.createElement('div');
       starsEl.className = 'w-stars';
-      starsEl.textContent = '⭐ ' + r.stars + '개';
+      starsEl.textContent = '지금 단가로 ⭐ ' + starsAtRate(price) + '개';
 
       var btn = document.createElement('button');
       btn.type = 'button';
@@ -636,7 +680,7 @@
     if (!r) return;
 
     var rate = state.wonPerStar;
-    var price = wonOf(r.stars);
+    var price = Math.round(Number(r.won) || 0);
     if (wonBalance() < price) {
       toast('용돈이 ' + wonText(price - wonBalance()) + ' 더 모이면 쓸 수 있어요!');
       return;
@@ -644,7 +688,7 @@
 
     confirmDialog({
       title: '소원 보상을 사용할까요?',
-      body: r.emoji + ' ' + r.label + '\n' + wonText(price) + ' (별 ' + r.stars + '개)를 써요.\n남는 용돈은 ' + wonText(wonBalance() - price) + '이에요.',
+      body: r.emoji + ' ' + r.label + '\n' + wonText(price) + '를 써요.\n남는 용돈은 ' + wonText(wonBalance() - price) + '이에요.',
       okText: '사용하기'
     }).then(function (ok) {
       if (!ok) return;
@@ -652,7 +696,8 @@
         toast('용돈이 조금 부족해요.');
         return;
       }
-      addLog(-r.stars, 'reward', todayKey(), r.id, r.label, price, rate);
+      var stars = starsForWon(price);
+      addLog(-stars, 'reward', todayKey(), r.id, r.label, -price, rate);
       save();
       renderWallet();
       confetti(26);
@@ -671,7 +716,7 @@
     a.textContent = wonText(amount);
 
     var s = document.createElement('span');
-    s.textContent = (isFull ? '전액 · 별 ' : '별 ') + (amount / rate) + '개';
+    s.textContent = isFull ? '전액' : '별 ' + starsForWon(amount) + '개';
 
     b.appendChild(a);
     b.appendChild(s);
@@ -696,59 +741,49 @@
   }
 
   function updateSettlePreview() {
-    var rate = state.wonPerStar;
     var amt = Math.floor(Number($('settleAmount').value) || 0);
     var pv = $('settlePreview');
+    var bal = wonBalance();
 
     if (amt <= 0) {
       pv.className = 'settle-preview';
-      pv.textContent = '금액을 적으면 별 몇 개인지 알려 드려요.';
+      pv.textContent = '금액을 적으면 남는 용돈을 알려 드려요.';
       return;
     }
-    if (amt % rate !== 0) {
-      var lo = Math.floor(amt / rate) * rate;
-      var hi = lo + rate;
+    if (amt > bal) {
       pv.className = 'settle-preview is-warn';
-      pv.textContent = '별 1개가 ' + wonText(rate) + '이라 ' + wonText(rate) + ' 단위로 정산해요. ' + wonText(lo) + ' 또는 ' + wonText(hi) + '은 어때요?';
-      return;
-    }
-    var stars = amt / rate;
-    if (stars > spendable()) {
-      pv.className = 'settle-preview is-warn';
-      pv.textContent = '모은 별이 모자라요. 지금은 ' + wonText(wonBalance()) + '까지 정산할 수 있어요.';
+      pv.textContent = '지금 지갑 용돈은 ' + wonText(bal) + '이라 그만큼은 정산할 수 없어요.';
       return;
     }
     pv.className = 'settle-preview';
-    pv.textContent = '별 ' + stars + '개를 쓰고 ' + wonText(amt) + '을 정산해요. 남는 용돈은 ' + wonText(wonBalance() - amt) + '.';
+    pv.textContent = wonText(amt) + '을 정산해요. 남는 용돈은 ' + wonText(bal - amt) + '.';
   }
 
   function doSettle() {
     var rate = state.wonPerStar;
     var amt = Math.floor(Number($('settleAmount').value) || 0);
     var memo = $('settleMemo').value.trim();
+    var bal = wonBalance();
 
     if (amt <= 0) {
       toast('정산할 금액을 적어 주세요.');
       $('settleAmount').focus();
       return;
     }
-    if (amt % rate !== 0) {
-      toast('별 1개가 ' + wonText(rate) + '이라 ' + wonText(rate) + ' 단위로 정산할 수 있어요.');
-      return;
-    }
-    var stars = amt / rate;
-    if (stars > spendable()) {
-      toast('모은 별이 모자라요. 지금은 ' + wonText(wonBalance()) + '까지 정산할 수 있어요.');
+    if (amt > bal) {
+      toast('지금 지갑 용돈은 ' + wonText(bal) + '이에요.');
       return;
     }
 
+    var stars = starsForWon(amt);
+
     confirmDialog({
       title: '용돈을 정산할까요?',
-      body: wonText(amt) + '을 정산해요.\n별 ' + stars + '개를 쓰고, 남는 용돈은 ' + wonText(wonBalance() - amt) + '이에요.\n(메모: ' + (memo || DEFAULT_SETTLE_LABEL) + ')',
+      body: wonText(amt) + '을 정산해요.\n남는 용돈은 ' + wonText(bal - amt) + '이에요.\n(메모: ' + (memo || DEFAULT_SETTLE_LABEL) + ')',
       okText: '정산하기'
     }).then(function (ok) {
       if (!ok) return;
-      addLog(-stars, 'settle', todayKey(), '', memo || DEFAULT_SETTLE_LABEL, amt, rate);
+      addLog(-stars, 'settle', todayKey(), '', memo || DEFAULT_SETTLE_LABEL, -amt, rate);
       save();
       $('settleAmount').value = '';
       $('settleMemo').value = '';
@@ -786,10 +821,10 @@
     var items = state.log.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
     items.slice(0, HISTORY_LIMIT).forEach(function (e) {
       var meta = historyMeta(e);
-      var money = e.delta > 0 ? wonOf(e.delta) : (Math.abs(e.won) || Math.abs(wonOf(e.delta)));
+      var money = Math.abs(Number(e.won) || 0);
 
       var li = document.createElement('li');
-      li.className = e.delta > 0 ? 'is-plus' : 'is-minus';
+      li.className = (Number(e.won) || 0) >= 0 ? 'is-plus' : 'is-minus';
 
       var ico = document.createElement('span');
       ico.className = 'h-emoji';
@@ -804,12 +839,12 @@
 
       var date = document.createElement('span');
       date.className = 'h-date';
-      date.textContent = dateLabelOf(e.date) + ' · ' + meta.tag + ' · 별 ' +
-        (e.delta > 0 ? '+' : '−') + Math.abs(e.delta) + '개';
+      date.textContent = dateLabelOf(e.date) + ' · ' + meta.tag +
+        (e.delta ? ' · 별 ' + (e.delta > 0 ? '+' : '−') + Math.abs(e.delta) + '개' : '');
 
       var amt = document.createElement('span');
       amt.className = 'h-amt';
-      amt.textContent = (e.delta > 0 ? '+' : '−') + wonText(money);
+      amt.textContent = ((Number(e.won) || 0) >= 0 ? '+' : '−') + wonText(money);
 
       main.appendChild(what);
       main.appendChild(date);
@@ -1019,29 +1054,12 @@
       return;
     }
 
-    var stars = spendable();
-    var before = wonBalance();
-    var after = stars * raw;
-
-    var apply = function () {
-      state.wonPerStar = raw;
-      save();
-      renderAll();
-      toast('별 1개 = ' + wonText(raw) + '으로 바꿨어요.' + (stars > 0 ? ' 용돈 ' + wonText(before) + ' → ' + wonText(after) : ''));
-    };
-
-    if (stars > 0) {
-      confirmDialog({
-        title: '별 값을 바꿀까요?',
-        body: '지금 모은 별 ' + stars + '개의 용돈이\n' + wonText(before) + ' → ' + wonText(after) + '으로 다시 계산돼요.',
-        okText: '바꾸기'
-      }).then(function (ok) {
-        if (ok) apply();
-        else renderParent();
-      });
-    } else {
-      apply();
-    }
+    // 이미 모은 용돈은 그대로 두고, 앞으로 모으는 별부터 새 단가로 계산해요.
+    var kept = wonBalance();
+    state.wonPerStar = raw;
+    save();
+    renderAll();
+    toast('별 1개 = ' + wonText(raw) + '으로 바꿨어요.' + (kept > 0 ? ' 모은 용돈 ' + wonText(kept) + '은 그대로예요.' : ''));
   }
 
   function fieldRow(opts) {
@@ -1152,24 +1170,26 @@
       note.className = 'edit-note';
 
       block.appendChild(fieldRow({
-        emoji: r.emoji, label: r.label, num: r.stars, numMax: '9999', numLabel: '필요한 별',
+        emoji: r.emoji, label: r.label, num: r.won, numMax: String(MAX_REWARD_WON), numLabel: '가격(원)',
         onNum: function (input) {
           var upd = function () {
-            var v = clamp(parseInt(input.value, 10) || 0, 0, 9999);
-            note.textContent = '지금 기준 ⭐ ' + v + '개 = ' + wonText(wonOf(v));
+            var v = clamp(parseInt(input.value, 10) || 0, 0, MAX_REWARD_WON);
+            note.textContent = v > 0 ? '지금 단가로 ⭐ ' + starsAtRate(v) + '개 값이에요.' : '가격을 1원 이상으로 적어 주세요.';
           };
           input.addEventListener('input', upd);
           upd();
         },
-        onSave: function (emoji, label, stars) {
+        onSave: function (emoji, label, won) {
           if (!label) { toast('소원 보상 내용을 적어 주세요.'); return; }
+          var v = parseInt(won, 10);
+          if (!(v > 0)) { toast('가격을 1원 이상으로 적어 주세요.'); return; }
           r.emoji = emoji || '🎁';
           r.label = label.slice(0, 30);
-          r.stars = clamp(parseInt(stars, 10) || 1, 1, 9999);
+          r.won = clamp(v, MIN_REWARD_WON, MAX_REWARD_WON);
           save();
           renderParent();
           renderWallet();
-          toast('소원 보상을 저장했어요.');
+          toast('소원 보상을 저장했어요. (' + wonText(r.won) + ')');
         },
         onDelete: function () {
           confirmDialog({
@@ -1199,8 +1219,8 @@
     $('wonPerStarInput').value = state.wonPerStar;
     var wishNote = $('newWishNote');
     if (wishNote) {
-      var nv = parseInt($('newRewardCost').value, 10) || 6;
-      wishNote.textContent = '지금 기준 ⭐ ' + nv + '개 = ' + wonText(wonOf(nv));
+      var nv = parseInt($('newRewardCost').value, 10) || 0;
+      wishNote.textContent = nv > 0 ? '지금 단가로 ⭐ ' + starsAtRate(nv) + '개 값이에요.' : '가격을 원(₩)으로 적어 주세요.';
     }
 
     $('backupOut').value = makeBackupCode();
@@ -1208,14 +1228,15 @@
 
   function makeBackupCode() {
     var payload = {
-      v: 1,
+      v: 2,
       createdAt: state.createdAt,
       missions: state.missions,
       rewards: state.rewards,
       days: state.days,
       log: state.log,
       pin: state.pin,
-      wonPerStar: state.wonPerStar
+      wonPerStar: state.wonPerStar,
+      wonBalance: wonBalance()
     };
     var json = JSON.stringify(payload);
     var b64;
@@ -1336,7 +1357,7 @@
     $('newRewardCost').addEventListener('input', function () {
       var v = parseInt($('newRewardCost').value, 10) || 0;
       var note = $('newWishNote');
-      if (note) note.textContent = '지금 기준 ⭐ ' + v + '개 = ' + wonText(wonOf(v));
+      if (note) note.textContent = v > 0 ? '지금 단가로 ⭐ ' + starsAtRate(v) + '개 값이에요.' : '가격을 원(₩)으로 적어 주세요.';
     });
 
     $('timerLabels').addEventListener('click', function (ev) {
@@ -1397,12 +1418,13 @@
       var label = $('newRewardLabel').value.trim();
       if (!label) { toast('소원 보상 내용을 적어 주세요.'); $('newRewardLabel').focus(); return; }
       var emoji = $('newRewardEmoji').value.trim() || '🎁';
-      var stars = clamp(parseInt($('newRewardCost').value, 10) || 1, 1, 9999);
-      state.rewards.push({ id: 'r' + uid(), emoji: emoji, label: label.slice(0, 30), stars: stars });
+      var won = parseInt($('newRewardCost').value, 10);
+      if (!(won > 0)) { toast('가격을 1원 이상으로 적어 주세요.'); $('newRewardCost').focus(); return; }
+      state.rewards.push({ id: 'r' + uid(), emoji: emoji, label: label.slice(0, 30), won: clamp(won, MIN_REWARD_WON, MAX_REWARD_WON) });
       save();
       $('newRewardLabel').value = '';
       $('newRewardEmoji').value = '🎁';
-      $('newRewardCost').value = '6';
+      $('newRewardCost').value = '300';
       renderParent();
       renderWallet();
       toast('소원 보상을 추가했어요.');
@@ -1412,23 +1434,25 @@
       b.addEventListener('click', function () {
         var v = parseInt(b.dataset.grant, 10);
         if (!v) return;
-        addLog(v, 'manual', todayKey(), '', '부모님 지급');
+        addLog(v, 'manual', todayKey(), '', '부모님 지급', v * state.wonPerStar, state.wonPerStar);
         save();
         renderBalance();
         renderParent();
-        toast(v > 0 ? '별 ' + v + '개를 주었어요.' : '별 ' + Math.abs(v) + '개를 뺐어요.');
+        toast(v > 0
+          ? '별 ' + v + '개(' + wonText(v * state.wonPerStar) + ')를 주었어요.'
+          : '별 ' + Math.abs(v) + '개(' + wonText(Math.abs(v) * state.wonPerStar) + ')를 뺐어요.');
       });
     });
 
     $('grantCustom').addEventListener('click', function () {
       var v = parseInt($('customGrant').value, 10);
       if (!v) { toast('지급할 별 개수를 적어 주세요.'); return; }
-      addLog(v, 'manual', todayKey(), '', '부모님 지급');
+      addLog(v, 'manual', todayKey(), '', '부모님 지급', v * state.wonPerStar, state.wonPerStar);
       $('customGrant').value = '';
       save();
       renderBalance();
       renderParent();
-      toast('별 ' + v + '개를 조정했어요.');
+      toast('별 ' + v + '개(' + wonText(v * state.wonPerStar) + ')만큼 용돈을 조정했어요.');
     });
 
     $('resetToday').addEventListener('click', function () {
