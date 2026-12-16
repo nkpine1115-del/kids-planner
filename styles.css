@@ -354,7 +354,7 @@ button{font-family:inherit;color:inherit;}
   box-shadow:0 3px 8px rgba(200,160,30,.16);
 }
 
-.wish-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;}
+.wish-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;}
 .wish{
   display:flex;flex-direction:column;align-items:center;gap:5px;
   padding:18px 14px 14px;border-radius:20px;background:#fff;
@@ -412,6 +412,15 @@ button{font-family:inherit;color:inherit;}
 .h-amt{flex:0 0 auto;font-family:var(--font-head);font-size:1rem;padding-top:4px;}
 .wallet-history li.is-plus .h-amt{color:#1E8A70;}
 .wallet-history li.is-minus .h-amt{color:#B5735A;}
+
+@media (max-width:430px){
+  .star-chip{
+    flex-direction:column;align-items:flex-start;gap:2px;
+    padding:6px 11px;font-size:.94rem;line-height:1.15;
+  }
+  .chip-item + .chip-item{padding-left:0;border-left:0;}
+  .star-chip-label{font-size:.66rem;}
+}
 
 @media (max-width:760px){
   .wallet-hero{flex-direction:column;align-items:flex-start;gap:10px;padding:18px 16px;}

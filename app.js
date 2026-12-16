@@ -1027,7 +1027,7 @@
       state.wonPerStar = raw;
       save();
       renderAll();
-      toast('별 1개 = ' + wonText(raw) + '로 바꿨어요.' + (stars > 0 ? ' 용돈 ' + wonText(before) + ' → ' + wonText(after) : ''));
+      toast('별 1개 = ' + wonText(raw) + '으로 바꿨어요.' + (stars > 0 ? ' 용돈 ' + wonText(before) + ' → ' + wonText(after) : ''));
     };
 
     if (stars > 0) {
