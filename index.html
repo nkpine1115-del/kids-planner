@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 <div class="sky-glow" aria-hidden="true"></div>
@@ -24,6 +24,9 @@
       <div class="brand-text">
         <h1>반짝 학습 플래너</h1>
         <p id="todayDate" class="brand-sub">오늘도 반짝반짝!</p>
+        <button class="sync-badge is-off" type="button" id="syncBadge" title="실시간 동기화 상태 (눌러서 방 코드 확인)">
+          <span class="sync-dot" aria-hidden="true">⚪</span><span class="sync-text">오프라인</span>
+        </button>
       </div>
     </div>
     <div class="star-chip" id="starChip" title="지금 모은 별과 용돈">
@@ -308,12 +311,34 @@
           </div>
         </div>
 
-        <div class="card panel-card">
+        <div class="card panel-card" id="syncCard">
           <div class="panel-head">
-            <h3>다른 기기로 옮기기</h3>
+            <h3>실시간 동기화 &amp; 백업</h3>
             <span class="hint">PC ⇄ 폰</span>
           </div>
-          <p class="muted small">이 페이지는 기기마다 따로 저장돼요. 아래 <b>백업 코드</b>를 복사해서 다른 기기의 같은 칸에 붙여넣으면 기록이 그대로 옮겨집니다. (코드는 비밀번호처럼 다뤄 주세요.)</p>
+          <p class="muted small">두 기기가 같은 <b>방 코드</b>로 자동으로 이어져요. 한쪽에서 미션을 체크하거나 용돈을 정산하면 다른 쪽 화면에 <b>새로고침 없이</b> 1~2초 안에 나타납니다.</p>
+
+          <div class="sync-status-row">
+            <span class="sync-badge is-off" id="syncBadgeCard">
+              <span class="sync-dot" aria-hidden="true">⚪</span><span class="sync-text">오프라인</span>
+            </span>
+            <span class="muted small sync-family" id="syncFamilyText"></span>
+          </div>
+
+          <div class="row-btns">
+            <button class="btn btn-soft btn-sm" type="button" id="copyPcLink">PC용 바로 열기 링크 복사</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="syncNow">지금 동기화</button>
+          </div>
+
+          <label class="field-label" for="familyInput">방 코드로 연결</label>
+          <input class="in" id="familyInput" type="text" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="예: kpl_xxxxxxxx">
+          <div class="row-btns">
+            <button class="btn btn-primary btn-sm" type="button" id="joinFamily">이 방으로 연결</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="newFamily">새 방 코드 만들기</button>
+          </div>
+
+          <p class="label-sep">비상용 백업 코드</p>
+          <p class="muted small">혹시 실시간 연결이 안 될 때를 대비한 예비 수단이에요. 아래 <b>백업 코드</b>를 복사해 다른 기기의 같은 칸에 붙여넣으면 기록이 그대로 옮겨집니다. (코드는 비밀번호처럼 다뤄 주세요.)</p>
           <label class="field-label" for="backupOut">내 백업 코드</label>
           <textarea class="code-box" id="backupOut" readonly rows="3" spellcheck="false"></textarea>
           <div class="row-btns">
@@ -326,7 +351,7 @@
           </div>
         </div>
 
-        <p class="foot-note">이 플래너의 기록은 이 브라우저에만 저장됩니다. 브라우저 기록·사이트 데이터를 지우면 함께 사라지니, 가끔 백업 코드를 남겨 주세요.</p>
+        <p class="foot-note">기록은 PC·폰 두 기기에 실시간으로 함께 저장되고, 이 브라우저에도 한 벌 남습니다. 브라우저 기록·사이트 데이터를 지우면 이 기기의 사본만 지워지고 방의 기록은 그대로예요. 가끔 백업 코드도 남겨 주세요.</p>
       </div>
     </section>
 
@@ -348,6 +373,8 @@
   </div>
 </div>
 
-<script src="app.js?v=9"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

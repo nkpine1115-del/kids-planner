@@ -102,6 +102,31 @@ button{font-family:inherit;color:inherit;}
 .star-chip b{font-weight:400;}
 .star-chip-label{font-size:.72rem;color:#A98A25;font-family:var(--font-body);font-weight:700;}
 
+/* ---------- 실시간 동기화 배지 ---------- */
+.sync-badge{
+  display:inline-flex;align-items:center;gap:6px;
+  margin-top:6px;padding:4px 10px;
+  border-radius:999px;border:1px solid var(--line);
+  background:rgba(255,255,255,.92);
+  font-family:var(--font-body);font-size:.72rem;font-weight:700;color:var(--ink-3);
+  line-height:1.2;cursor:pointer;white-space:nowrap;
+  box-shadow:var(--shadow-sm);
+  transition:background .2s ease,color .2s ease,border-color .2s ease;
+}
+.sync-badge .sync-dot{font-size:.72rem;line-height:1;}
+.sync-badge.is-on{color:#0F8A5F;border-color:#B9EAD8;background:#EFFAF5;}
+.sync-badge.is-saving{color:#A97400;border-color:#FFE2A8;background:#FFF8E8;}
+.sync-badge.is-saving .sync-dot{display:inline-block;animation:sync-spin 1.3s linear infinite;}
+.sync-badge.is-off{color:#8B8B8B;border-color:#E7E3DA;background:#FBFAF7;}
+@keyframes sync-spin{to{transform:rotate(360deg);}}
+.sync-status-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px;}
+.sync-status-row .sync-badge{margin-top:0;padding:6px 12px;font-size:.78rem;}
+.sync-family{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.72rem;word-break:break-all;}
+.label-sep{
+  margin:20px 0 4px;padding-top:14px;border-top:1px dashed var(--line);
+  font-size:.8rem;font-weight:800;color:var(--ink-2);
+}
+
 /* ---------- tabs ---------- */
 .tabs{
   display:flex;gap:8px;

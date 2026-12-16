@@ -1,6 +1,9 @@
 /* ============================================================
    반짝 학습 플래너 — app.js
-   모든 기록은 이 브라우저의 localStorage 에만 저장됩니다.
+   기록은 ① 이 브라우저의 localStorage 에 한 벌,
+          ② Firebase Realtime Database 의 '방 코드(familyId)'에 한 벌
+   로 저장되어 PC와 폰이 실시간으로 이어집니다.
+   (연결이 안 될 때도 localStorage 만으로 그대로 동작해요)
    ============================================================ */
 (function () {
   'use strict';
@@ -34,6 +37,24 @@
   var DEFAULT_SETTLE_LABEL = '용돈 정산';
 
   var TIMER_LABELS = ['📐 팩토연산', '📖 책 읽기', '✍️ 독후감', '🎧 영어 듣기'];
+
+  /* ---------------- 실시간 동기화 설정 (Firebase Realtime Database) ----------------
+     무료 Spark 요금제 프로젝트(kids-planner-sync)의 웹 앱 설정값입니다.
+     웹 앱 설정값은 비밀이 아니고(브라우저에 그대로 보이는 값), 실제 보호는
+     추측할 수 없는 '방 코드(familyId)'로 합니다. 결제가 필요한 기능은 쓰지 않습니다. */
+  var FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyA6jLGJrJiT9tkLctadLUheq78a4djqx04',
+    authDomain: 'kids-planner-sync.firebaseapp.com',
+    databaseURL: 'https://kids-planner-sync-default-rtdb.asia-southeast1.firebasedatabase.app',
+    projectId: 'kids-planner-sync',
+    storageBucket: 'kids-planner-sync.firebasestorage.app',
+    messagingSenderId: '371031327836',
+    appId: '1:371031327836:web:a640c6d0c32c1bb1f01299'
+  };
+
+  // 두 기기가 함께 쓰는 기본 방 코드(난수 28자). 주소에 ?f=... 가 있으면 그 방이 우선이에요.
+  var DEFAULT_FAMILY = 'kpl_ehij2b7avhefgbsfp9tzgwuka5pi';
+  var FAMILY_KEY = 'kidsPlanner.family.v1';
 
   /* ---------------- helpers ---------------- */
   function $(id) { return document.getElementById(id); }
@@ -168,7 +189,7 @@
   }
 
   var saveWarned = false;
-  function save() {
+  function writeLocal() {
     state.wonBalance = Math.max(0, wonTotalOf(state.log));
     try {
       localStorage.setItem(STORE_KEY, JSON.stringify(state));
@@ -178,6 +199,227 @@
         toast('이 브라우저에는 저장할 수 없어요. 시크릿 모드인지 확인해 주세요.');
       }
     }
+  }
+  // 이 기기에 저장 + 클라우드(방)로 전송
+  function save() {
+    writeLocal();
+    schedulePush();
+  }
+
+  /* ---------------- 실시간 동기화 (Realtime Database) ---------------- */
+  var sync = {
+    familyId: '',
+    clientId: '',
+    ref: null,
+    ready: false,
+    status: 'off',
+    timer: null,
+    seenTs: 0,
+    familyKey: FAMILY_KEY
+  };
+
+  function cleanFamilyId(id) {
+    return String(id || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 64);
+  }
+
+  function makeFamilyId() {
+    var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    var buf = new Uint8Array(24);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
+    else for (var i = 0; i < buf.length; i++) buf[i] = Math.floor(Math.random() * 256);
+    var out = 'kpl_';
+    for (var j = 0; j < buf.length; j++) out += chars.charAt(buf[j] % chars.length);
+    return out;
+  }
+
+  // 방 코드 정하기: ① 주소의 ?f= ② 이 기기에 저장해 둔 방 ③ 기본 방
+  function resolveFamilyId() {
+    var fromUrl = '';
+    try { fromUrl = cleanFamilyId(new URLSearchParams(location.search).get('f')); } catch (e) { fromUrl = ''; }
+    if (fromUrl) {
+      try { localStorage.setItem(FAMILY_KEY, fromUrl); } catch (e) { /* 저장 못해도 그냥 진행 */ }
+      return fromUrl;
+    }
+    var saved = '';
+    try { saved = cleanFamilyId(localStorage.getItem(FAMILY_KEY)); } catch (e) { saved = ''; }
+    return saved || DEFAULT_FAMILY;
+  }
+
+  function pageLinkFor(id) {
+    return location.origin + location.pathname + '?f=' + encodeURIComponent(id);
+  }
+
+  // 정말 남겨야 할 기록(미션 체크·별/용돈 내역)이 있는지 — 기본값만 있는 기기로 클라우드를 덮어쓰지 않으려고 봅니다.
+  function hasRealData(st) {
+    if (!st) return false;
+    if (Array.isArray(st.log) && st.log.length > 0) return true;
+    if (st.days && typeof st.days === 'object') {
+      var keys = Object.keys(st.days);
+      for (var i = 0; i < keys.length; i++) {
+        var d = st.days[keys[i]];
+        if (d && d.done && Object.keys(d.done).length > 0) return true;
+      }
+    }
+    return false;
+  }
+
+  function payloadOf() {
+    return {
+      v: 2,
+      createdAt: state.createdAt,
+      missions: state.missions,
+      rewards: state.rewards,
+      days: state.days,
+      log: state.log,
+      pin: state.pin,
+      wonPerStar: state.wonPerStar
+    };
+  }
+
+  var STATUS_UI = {
+    connecting: { dot: '🔄', text: '연결 중…', cls: 'is-saving' },
+    saving: { dot: '🔄', text: '동기화 중', cls: 'is-saving' },
+    online: { dot: '🟢', text: '실시간 연결됨', cls: 'is-on' },
+    offline: { dot: '⚪', text: '오프라인', cls: 'is-off' },
+    error: { dot: '🔴', text: '연결 오류', cls: 'is-off' }
+  };
+
+  function setSyncStatus(kind) {
+    if (!STATUS_UI[kind]) kind = 'offline';
+    sync.status = kind;
+    var ui = STATUS_UI[kind];
+    ['syncBadge', 'syncBadgeCard'].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.classList.remove('is-on', 'is-saving', 'is-off');
+      el.classList.add(ui.cls);
+      var dot = el.querySelector('.sync-dot');
+      var txt = el.querySelector('.sync-text');
+      if (dot) dot.textContent = ui.dot;
+      if (txt) txt.textContent = ui.text;
+    });
+    var fam = $('syncFamilyText');
+    if (fam && sync.familyId) fam.textContent = '방 코드 · ' + sync.familyId;
+    var inp = $('familyInput');
+    if (inp) inp.placeholder = sync.familyId || DEFAULT_FAMILY;
+  }
+
+  function schedulePush() {
+    if (!sync.ref) return;
+    clearTimeout(sync.timer);
+    setSyncStatus('saving');
+    sync.timer = setTimeout(pushNow, 220);
+  }
+
+  // 이 기기의 기록을 방에 통째로 올립니다. (마지막에 쓴 기기가 이김)
+  function pushNow() {
+    if (!sync.ref) return;
+    clearTimeout(sync.timer);
+    var ts = Date.now();
+    sync.seenTs = ts;
+    setSyncStatus('saving');
+    try {
+      sync.ref.set({ v: 2, ts: ts, src: sync.clientId, at: new Date(ts).toISOString(), data: payloadOf() })
+        .then(function () {
+          if (sync.status === 'saving') setSyncStatus('online');
+        })
+        .catch(function () { setSyncStatus('error'); });
+    } catch (e) {
+      setSyncStatus('error');
+    }
+  }
+
+  // 클라우드 내용을 이 기기에 반영
+  function applyCloud(data, ts) {
+    sync.seenTs = ts;
+    state = normalize(data);
+    writeLocal();
+    renderAll();
+    toast('🔄 다른 기기와 맞췄어요');
+  }
+
+  function onCloudValue(snap) {
+    var val = snap.val();
+    var first = !sync.ready;
+    sync.ready = true;
+
+    // 방이 비어 있어요 → 이 기기의 기록을 먼저 올려 기존 기록을 지켜요.
+    if (!val || !val.data) {
+      if (hasRealData(state)) pushNow();
+      else setSyncStatus('online');
+      return;
+    }
+
+    var ts = Number(val.ts) || 0;
+
+    // 내가 보낸 내용이 되돌아온 것
+    if (val.src === sync.clientId) {
+      if (ts > sync.seenTs) sync.seenTs = ts;
+      if (sync.status === 'saving') setSyncStatus('online');
+      return;
+    }
+    // 이미 반영했거나 더 새로운 내용을 가진 상태
+    if (!first && ts <= sync.seenTs) return;
+
+    applyCloud(val.data, ts);
+  }
+
+  function startSync() {
+    sync.familyId = resolveFamilyId();
+    sync.clientId = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    setSyncStatus('connecting');
+
+    if (!(window.firebase && typeof window.firebase.database === 'function')) {
+      setSyncStatus('offline');
+      return;
+    }
+    try {
+      if (!window.firebase.apps.length) window.firebase.initializeApp(FIREBASE_CONFIG);
+      var db = window.firebase.database();
+      sync.ref = db.ref('planners/' + sync.familyId);
+
+      db.ref('.info/connected').on('value', function (s) {
+        if (!s.val()) setSyncStatus('offline');
+        else if (sync.status === 'offline') setSyncStatus(sync.ready ? 'online' : 'connecting');
+      });
+
+      sync.ref.on('value', function (snap) {
+        try { onCloudValue(snap); } catch (e) { /* 동기화 오류는 앱을 멈추지 않아요 */ }
+      }, function (err) {
+        setSyncStatus('error');
+        if (window.console) console.warn('[sync]', err && err.code);
+      });
+    } catch (e) {
+      setSyncStatus('offline');
+    }
+  }
+
+  function copyAny(text, okMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg); })
+        .catch(function () { copyAnyFallback(text, okMsg); });
+    } else {
+      copyAnyFallback(text, okMsg);
+    }
+  }
+  function copyAnyFallback(text, okMsg) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.top = '-1000px';
+    ta.setAttribute('readonly', '');
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    toast(ok ? okMsg : '주소창에 직접 붙여넣을 수 있게 코드를 확인해 주세요.');
+  }
+
+  // 방 코드를 바꾸면 그 방으로 새로 열어 처음 연결 절차를 다시 밟아요. (기록은 그대로 업로드)
+  function goToFamily(id) {
+    try { localStorage.setItem(FAMILY_KEY, id); } catch (e) { /* 무시 */ }
+    location.href = pageLinkFor(id);
   }
 
   /* ---------------- derived ---------------- */
@@ -1225,6 +1467,7 @@
     }
 
     $('backupOut').value = makeBackupCode();
+    setSyncStatus(sync.status === 'off' ? 'connecting' : sync.status);
   }
 
   function makeBackupCode() {
@@ -1513,6 +1756,38 @@
 
     $('copyBackup').addEventListener('click', function () { copyText($('backupOut').value); });
 
+    // --- 실시간 동기화 & 백업 카드 ---
+    $('copyPcLink').addEventListener('click', function () {
+      copyAny(pageLinkFor(sync.familyId || DEFAULT_FAMILY), '링크를 복사했어요. 다른 기기 브라우저 주소창에 붙여넣으세요!');
+    });
+    $('syncNow').addEventListener('click', function () {
+      if (!sync.ref) { toast('지금은 실시간 연결을 쓸 수 없어요. (오프라인)'); return; }
+      pushNow();
+      toast('이 기기의 기록을 방에 보냈어요.');
+    });
+    $('joinFamily').addEventListener('click', function () {
+      var id = cleanFamilyId($('familyInput').value);
+      if (id.length < 8) { toast('방 코드를 8자 이상으로 적어 주세요.'); $('familyInput').focus(); return; }
+      if (id === sync.familyId) { toast('이미 이 방에 연결되어 있어요.'); return; }
+      confirmDialog({
+        title: '이 방으로 연결할까요?',
+        body: '방 코드 ' + id + '\n이 기기는 그 방에 저장된 기록을 불러옵니다.\n지금 기록은 비상용 백업 코드로 먼저 남겨 두세요.',
+        okText: '연결하기'
+      }).then(function (ok) { if (ok) goToFamily(id); });
+    });
+    $('newFamily').addEventListener('click', function () {
+      var id = makeFamilyId();
+      confirmDialog({
+        title: '새 방을 만들까요?',
+        body: '새 방 코드: ' + id + '\n지금 이 기기의 기록을 새 방에 올리고, 그 방 코드로 다시 열게요.',
+        okText: '새 방 만들기'
+      }).then(function (ok) { if (ok) goToFamily(id); });
+    });
+    $('syncBadge').addEventListener('click', function () {
+      var ui = STATUS_UI[sync.status] || STATUS_UI.offline;
+      toast('동기화 ' + ui.text + ' · 방 코드 ' + (sync.familyId || DEFAULT_FAMILY));
+    });
+
     $('importBackup').addEventListener('click', function () {
       var raw = $('backupIn').value;
       if (!raw.trim()) { toast('백업 코드를 붙여넣어 주세요.'); return; }
@@ -1561,6 +1836,7 @@
     setTimerMinutes(10);
     renderAll();
     showView('today');
+    startSync();
     // 날짜가 바뀌면 오늘 화면을 새로 그려요
     setInterval(function () {
       var k = todayKey();
