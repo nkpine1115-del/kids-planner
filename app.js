@@ -17,10 +17,18 @@
   ];
 
   var DEFAULT_REWARDS = [
-    { emoji: '🍦', label: '좋아하는 간식', cost: 10 },
-    { emoji: '🎲', label: '보드게임 1판', cost: 20 },
-    { emoji: '🚗', label: '주말 나들이 메뉴 고르기', cost: 30 }
+    { emoji: '📺', label: 'TV 보기', stars: 6 },
+    { emoji: '🏡', label: '친구네 놀러가기', stars: 30 },
+    { emoji: '✈️', label: '해외여행', stars: 200 }
   ];
+
+  // 예전 '별 가게' 기본 보상 — 이 조합이 그대로 남아 있으면 새 소원 보상으로 바꿔 드려요.
+  var LEGACY_REWARD_LABELS = ['좋아하는 간식', '보드게임 1판', '주말 나들이 메뉴 고르기'];
+
+  var DEFAULT_WON_PER_STAR = 50;
+  var MIN_WON_PER_STAR = 1;
+  var MAX_WON_PER_STAR = 10000;
+  var DEFAULT_SETTLE_LABEL = '용돈 정산';
 
   var TIMER_LABELS = ['📐 팩토연산', '📖 책 읽기', '✍️ 독후감', '🎧 영어 듣기'];
 
@@ -50,12 +58,12 @@
 
   /* ---------------- state ---------------- */
   function defaults() {
-    var st = { v: 1, missions: [], rewards: [], days: {}, log: [], pin: '0000', createdAt: Date.now() };
+    var st = { v: 1, missions: [], rewards: [], days: {}, log: [], pin: '0000', wonPerStar: DEFAULT_WON_PER_STAR, createdAt: Date.now() };
     DEFAULT_MISSIONS.forEach(function (m, i) {
       st.missions.push({ id: 'm' + (i + 1), emoji: m.emoji, label: m.label, stars: m.stars });
     });
     DEFAULT_REWARDS.forEach(function (r, i) {
-      st.rewards.push({ id: 'r' + (i + 1), emoji: r.emoji, label: r.label, cost: r.cost });
+      st.rewards.push({ id: 'r' + (i + 1), emoji: r.emoji, label: r.label, stars: r.stars });
     });
     return st;
   }
@@ -83,10 +91,15 @@
       return {
         id: typeof r.id === 'string' && r.id ? r.id : 'r' + (i + 1) + uid(),
         emoji: typeof r.emoji === 'string' && r.emoji ? r.emoji : '🎁',
-        label: String(r.label).slice(0, 60),
-        cost: clamp(parseInt(r.cost, 10) || 1, 1, 999)
+        label: String(r.label).slice(0, 30),
+        stars: clamp(parseInt(r.stars, 10) || parseInt(r.cost, 10) || 1, 1, 9999)
       };
     }) : out.rewards;
+
+    // 예전 별 가게의 기본 보상만 그대로 있던 기기는 새 소원 보상으로 바꿔요. (직접 고친 목록은 그대로 둡니다)
+    var isLegacyRewards = out.rewards.length === LEGACY_REWARD_LABELS.length &&
+      out.rewards.every(function (r, i) { return r.label === LEGACY_REWARD_LABELS[i]; });
+    if (isLegacyRewards) out.rewards = defaults().rewards;
 
     out.days = {};
     if (st.days && typeof st.days === 'object') {
@@ -111,11 +124,14 @@
         delta: Number(e.delta) || 0,
         reason: typeof e.reason === 'string' ? e.reason : 'manual',
         ref: typeof e.ref === 'string' ? e.ref : '',
-        label: typeof e.label === 'string' ? e.label : ''
+        label: typeof e.label === 'string' ? e.label : '',
+        won: Number(e.won) || 0,
+        rate: Number(e.rate) || 0
       };
     }) : [];
 
     out.pin = (typeof st.pin === 'string' && /^\d{4}$/.test(st.pin)) ? st.pin : '0000';
+    out.wonPerStar = clamp(parseInt(st.wonPerStar, 10) || DEFAULT_WON_PER_STAR, MIN_WON_PER_STAR, MAX_WON_PER_STAR);
     out.createdAt = Number(st.createdAt) || Date.now();
     return out;
   }
@@ -164,10 +180,20 @@
   }
   function spendable() { return Math.max(0, balance()); }
 
-  function addLog(delta, reason, date, ref, label) {
+  // 돈은 별에서 바로 환산해요. 별 1개 = state.wonPerStar 원 → 잔액이 항상 정확히 맞아떨어집니다.
+  function wonOf(stars) { return stars * state.wonPerStar; }
+  function wonBalance() { return wonOf(spendable()); }
+  function fmtNum(n) {
+    var v = Math.round(Number(n) || 0);
+    try { return v.toLocaleString('ko-KR'); } catch (e) { return String(v); }
+  }
+  function wonText(n) { return fmtNum(n) + '원'; }
+
+  function addLog(delta, reason, date, ref, label, won, rate) {
     state.log.push({
       id: uid(), ts: Date.now(), date: date, delta: delta,
-      reason: reason, ref: ref || '', label: label || ''
+      reason: reason, ref: ref || '', label: label || '',
+      won: Math.round(Number(won) || 0), rate: Math.round(Number(rate) || 0)
     });
   }
 
@@ -320,9 +346,15 @@
   function renderBalance() {
     var b = balance();
     $('starBalance').textContent = b;
-    $('shopBalance').textContent = spendable();
+    $('wonBalance').textContent = fmtNum(wonBalance());
     var p = $('parentBalance');
-    if (p) p.textContent = b;
+    if (p) p.textContent = spendable();
+    var pw = $('parentWonBalance');
+    if (pw) pw.textContent = fmtNum(wonBalance());
+    var ps = $('parentStarInline');
+    if (ps) ps.textContent = spendable();
+    var pwi = $('parentWonInline');
+    if (pwi) pwi.textContent = fmtNum(wonBalance());
     if (lastBalance !== null && b > lastBalance) {
       var chip = $('starChip');
       chip.classList.remove('pop');
@@ -525,92 +557,269 @@
     $('weekPrev').disabled = weekOffset <= -12;
   }
 
-  /* ---------------- render: shop ---------------- */
-  function renderShop() {
+  /* ---------------- render: wallet ---------------- */
+  var HISTORY_LIMIT = 40;
+
+  function dateLabelOf(k) {
+    var d = parseKey(k);
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DOW[d.getDay()] + ')';
+  }
+
+  function renderWallet() {
+    var rate = state.wonPerStar;
     renderBalance();
-    var bal = spendable();
-    var grid = $('rewardGrid');
+    $('walletWon').textContent = fmtNum(wonBalance());
+    $('walletStars').textContent = spendable();
+    $('walletRate').textContent = '별 1개 = ' + wonText(rate);
+    $('settleHint').textContent = '현금으로 준 만큼 용돈에서 빠져요. (별 1개 = ' + wonText(rate) + ')';
+    renderWishes();
+    renderQuickAmounts();
+    updateSettlePreview();
+    renderWalletHistory();
+  }
+
+  /* 소원 보상 — 돈 말고 아이가 갖고 싶은 것 */
+  function renderWishes() {
+    var rate = state.wonPerStar;
+    var bal = wonBalance();
+    var grid = $('wishGrid');
     grid.textContent = '';
 
     state.rewards.forEach(function (r) {
+      var price = wonOf(r.stars);
+      var affordable = bal >= price;
+
       var card = document.createElement('div');
-      card.className = 'reward' + (bal < r.cost ? ' need' : '');
+      card.className = 'wish' + (affordable ? '' : ' need');
 
       var emoji = document.createElement('div');
-      emoji.className = 'r-emoji';
+      emoji.className = 'w-emoji';
       emoji.textContent = r.emoji;
 
       var label = document.createElement('div');
-      label.className = 'r-label';
+      label.className = 'w-label';
       label.textContent = r.label;
 
-      var cost = document.createElement('div');
-      cost.className = 'r-cost';
-      cost.textContent = '⭐ ' + r.cost;
+      var priceEl = document.createElement('div');
+      priceEl.className = 'w-price';
+      priceEl.textContent = wonText(price);
+
+      var starsEl = document.createElement('div');
+      starsEl.className = 'w-stars';
+      starsEl.textContent = '⭐ ' + r.stars + '개';
 
       var btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'r-btn';
+      btn.className = 'w-btn';
       btn.dataset.id = r.id;
-      btn.textContent = bal < r.cost ? (r.cost - bal) + '개 더 모으면!' : '교환하기';
-      btn.disabled = bal < r.cost;
+      if (affordable) {
+        btn.textContent = '사용하기';
+      } else {
+        btn.textContent = wonText(price - bal) + ' 더 모으면!';
+        btn.disabled = true;
+      }
 
       card.appendChild(emoji);
       card.appendChild(label);
-      card.appendChild(cost);
+      card.appendChild(priceEl);
+      card.appendChild(starsEl);
       card.appendChild(btn);
       grid.appendChild(card);
     });
-    $('rewardEmpty').hidden = state.rewards.length > 0;
 
-    var hist = $('exchangeHistory');
-    hist.textContent = '';
-    var items = state.log.filter(function (e) { return e.reason === 'exchange'; }).slice().reverse();
-    items.forEach(function (e) {
-      var li = document.createElement('li');
-      var what = document.createElement('span');
-      what.className = 'h-what';
-      what.textContent = '🎁 ' + e.label;
-      var date = document.createElement('span');
-      date.className = 'h-date';
-      date.textContent = e.date;
-      var cost = document.createElement('span');
-      cost.className = 'h-cost';
-      cost.textContent = '−' + Math.abs(e.delta) + '⭐';
-      li.appendChild(what);
-      li.appendChild(date);
-      li.appendChild(cost);
-      hist.appendChild(li);
-    });
-    $('historyEmpty').hidden = items.length > 0;
+    $('wishEmpty').hidden = state.rewards.length > 0;
   }
 
-  function exchangeReward(id) {
+  function redeemReward(id) {
     var r = null;
     state.rewards.forEach(function (x) { if (x.id === id) r = x; });
     if (!r) return;
-    var bal = spendable();
-    if (bal < r.cost) {
-      toast('별이 ' + (r.cost - bal) + '개 더 모이면 교환할 수 있어요!');
+
+    var rate = state.wonPerStar;
+    var price = wonOf(r.stars);
+    if (wonBalance() < price) {
+      toast('용돈이 ' + wonText(price - wonBalance()) + ' 더 모이면 쓸 수 있어요!');
       return;
     }
+
     confirmDialog({
-      title: '별을 교환할까요?',
-      body: r.emoji + ' ' + r.label + '\n⭐ ' + r.cost + '개를 사용해요.',
-      okText: '교환하기'
+      title: '소원 보상을 사용할까요?',
+      body: r.emoji + ' ' + r.label + '\n' + wonText(price) + ' (별 ' + r.stars + '개)를 써요.\n남는 용돈은 ' + wonText(wonBalance() - price) + '이에요.',
+      okText: '사용하기'
     }).then(function (ok) {
       if (!ok) return;
-      if (spendable() < r.cost) {
-        toast('별이 조금 부족해요.');
+      if (wonBalance() < price) {
+        toast('용돈이 조금 부족해요.');
         return;
       }
-      addLog(-r.cost, 'exchange', todayKey(), r.id, r.label);
+      addLog(-r.stars, 'reward', todayKey(), r.id, r.label, price, rate);
       save();
-      renderShop();
-      renderBalance();
+      renderWallet();
       confetti(26);
-      toast('교환 완료! 부모님께 보여 주세요 🎁');
+      toast(r.emoji + ' ' + r.label + ' 사용 완료! 부모님께 보여 주세요 🎉');
     });
+  }
+
+  /* 용돈 정산 — 현금으로 준 만큼 차감 */
+  function makeQuickBtn(amount, rate, isFull) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'quick-amt' + (isFull ? ' is-full' : '');
+    b.dataset.amount = String(amount);
+
+    var a = document.createElement('b');
+    a.textContent = wonText(amount);
+
+    var s = document.createElement('span');
+    s.textContent = (isFull ? '전액 · 별 ' : '별 ') + (amount / rate) + '개';
+
+    b.appendChild(a);
+    b.appendChild(s);
+    return b;
+  }
+
+  function renderQuickAmounts() {
+    var rate = state.wonPerStar;
+    var bal = wonBalance();
+    var box = $('settleQuick');
+    box.textContent = '';
+    if (bal <= 0) return;
+
+    var made = [];
+    [2, 5, 10].forEach(function (n) {
+      var amt = rate * n;
+      if (amt > bal || made.indexOf(amt) !== -1) return;
+      made.push(amt);
+      box.appendChild(makeQuickBtn(amt, rate, false));
+    });
+    if (made.indexOf(bal) === -1) box.appendChild(makeQuickBtn(bal, rate, true));
+  }
+
+  function updateSettlePreview() {
+    var rate = state.wonPerStar;
+    var amt = Math.floor(Number($('settleAmount').value) || 0);
+    var pv = $('settlePreview');
+
+    if (amt <= 0) {
+      pv.className = 'settle-preview';
+      pv.textContent = '금액을 적으면 별 몇 개인지 알려 드려요.';
+      return;
+    }
+    if (amt % rate !== 0) {
+      var lo = Math.floor(amt / rate) * rate;
+      var hi = lo + rate;
+      pv.className = 'settle-preview is-warn';
+      pv.textContent = '별 1개가 ' + wonText(rate) + '이라 ' + wonText(rate) + ' 단위로 정산해요. ' + wonText(lo) + ' 또는 ' + wonText(hi) + '은 어때요?';
+      return;
+    }
+    var stars = amt / rate;
+    if (stars > spendable()) {
+      pv.className = 'settle-preview is-warn';
+      pv.textContent = '모은 별이 모자라요. 지금은 ' + wonText(wonBalance()) + '까지 정산할 수 있어요.';
+      return;
+    }
+    pv.className = 'settle-preview';
+    pv.textContent = '별 ' + stars + '개를 쓰고 ' + wonText(amt) + '을 정산해요. 남는 용돈은 ' + wonText(wonBalance() - amt) + '.';
+  }
+
+  function doSettle() {
+    var rate = state.wonPerStar;
+    var amt = Math.floor(Number($('settleAmount').value) || 0);
+    var memo = $('settleMemo').value.trim();
+
+    if (amt <= 0) {
+      toast('정산할 금액을 적어 주세요.');
+      $('settleAmount').focus();
+      return;
+    }
+    if (amt % rate !== 0) {
+      toast('별 1개가 ' + wonText(rate) + '이라 ' + wonText(rate) + ' 단위로 정산할 수 있어요.');
+      return;
+    }
+    var stars = amt / rate;
+    if (stars > spendable()) {
+      toast('모은 별이 모자라요. 지금은 ' + wonText(wonBalance()) + '까지 정산할 수 있어요.');
+      return;
+    }
+
+    confirmDialog({
+      title: '용돈을 정산할까요?',
+      body: wonText(amt) + '을 정산해요.\n별 ' + stars + '개를 쓰고, 남는 용돈은 ' + wonText(wonBalance() - amt) + '이에요.\n(메모: ' + (memo || DEFAULT_SETTLE_LABEL) + ')',
+      okText: '정산하기'
+    }).then(function (ok) {
+      if (!ok) return;
+      addLog(-stars, 'settle', todayKey(), '', memo || DEFAULT_SETTLE_LABEL, amt, rate);
+      save();
+      $('settleAmount').value = '';
+      $('settleMemo').value = '';
+      renderWallet();
+      toast('정산했어요! 남은 용돈은 ' + wonText(wonBalance()) + '이에요.');
+    });
+  }
+
+  function historyMeta(e) {
+    if (e.reason === 'mission') {
+      var m = null;
+      state.missions.forEach(function (x) { if (x.id === e.ref) m = x; });
+      return { emoji: m ? m.emoji : '📋', title: e.label || '미션 완료', tag: '미션 적립' };
+    }
+    if (e.reason === 'perfect') return { emoji: '🎉', title: '모든 미션 완료 보너스', tag: '보너스 적립' };
+    if (e.reason === 'manual') return { emoji: '🙌', title: e.label || '부모님 지급', tag: '부모님 지급' };
+    if (e.reason === 'settle') {
+      return {
+        emoji: '💰',
+        title: e.label && e.label !== DEFAULT_SETTLE_LABEL ? '용돈 정산 · ' + e.label : DEFAULT_SETTLE_LABEL,
+        tag: '현금 정산'
+      };
+    }
+    if (e.reason === 'reward' || e.reason === 'exchange') {
+      return { emoji: '🎁', title: (e.label || '소원 보상') + ' 사용', tag: '소원 보상' };
+    }
+    return { emoji: '⭐', title: e.label || '별 조정', tag: '기록' };
+  }
+
+  function renderWalletHistory() {
+    var rate = state.wonPerStar;
+    var list = $('walletHistory');
+    list.textContent = '';
+
+    var items = state.log.slice().sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    items.slice(0, HISTORY_LIMIT).forEach(function (e) {
+      var meta = historyMeta(e);
+      var money = e.delta > 0 ? wonOf(e.delta) : (Math.abs(e.won) || Math.abs(wonOf(e.delta)));
+
+      var li = document.createElement('li');
+      li.className = e.delta > 0 ? 'is-plus' : 'is-minus';
+
+      var ico = document.createElement('span');
+      ico.className = 'h-emoji';
+      ico.textContent = meta.emoji;
+
+      var main = document.createElement('span');
+      main.className = 'h-main';
+
+      var what = document.createElement('span');
+      what.className = 'h-what';
+      what.textContent = meta.title;
+
+      var date = document.createElement('span');
+      date.className = 'h-date';
+      date.textContent = dateLabelOf(e.date) + ' · ' + meta.tag + ' · 별 ' +
+        (e.delta > 0 ? '+' : '−') + Math.abs(e.delta) + '개';
+
+      var amt = document.createElement('span');
+      amt.className = 'h-amt';
+      amt.textContent = (e.delta > 0 ? '+' : '−') + wonText(money);
+
+      main.appendChild(what);
+      main.appendChild(date);
+      li.appendChild(ico);
+      li.appendChild(main);
+      li.appendChild(amt);
+      list.appendChild(li);
+    });
+
+    $('walletHistoryEmpty').hidden = items.length > 0;
   }
 
   /* ---------------- timer ---------------- */
@@ -799,6 +1008,42 @@
     toast('부모님 모드를 잠갔어요.');
   }
 
+  function saveWonPerStar() {
+    var raw = Math.floor(Number($('wonPerStarInput').value));
+    if (!raw || raw < MIN_WON_PER_STAR || raw > MAX_WON_PER_STAR) {
+      toast('별 1개당 ' + wonText(MIN_WON_PER_STAR) + ' ~ ' + wonText(MAX_WON_PER_STAR) + ' 사이로 정해 주세요.');
+      return;
+    }
+    if (raw === state.wonPerStar) {
+      toast('이미 별 1개 = ' + wonText(raw) + '이에요.');
+      return;
+    }
+
+    var stars = spendable();
+    var before = wonBalance();
+    var after = stars * raw;
+
+    var apply = function () {
+      state.wonPerStar = raw;
+      save();
+      renderAll();
+      toast('별 1개 = ' + wonText(raw) + '로 바꿨어요.' + (stars > 0 ? ' 용돈 ' + wonText(before) + ' → ' + wonText(after) : ''));
+    };
+
+    if (stars > 0) {
+      confirmDialog({
+        title: '별 값을 바꿀까요?',
+        body: '지금 모은 별 ' + stars + '개의 용돈이\n' + wonText(before) + ' → ' + wonText(after) + '으로 다시 계산돼요.',
+        okText: '바꾸기'
+      }).then(function (ok) {
+        if (ok) apply();
+        else renderParent();
+      });
+    } else {
+      apply();
+    }
+  }
+
   function fieldRow(opts) {
     // opts: {emoji, label, num, onSave, onDelete, numLabel}
     var row = document.createElement('div');
@@ -825,6 +1070,7 @@
     n.max = opts.numMax || '99';
     n.value = opts.num;
     n.setAttribute('aria-label', opts.numLabel);
+    if (typeof opts.onNum === 'function') opts.onNum(n);
 
     var s = document.createElement('button');
     s.type = 'button';
@@ -864,7 +1110,7 @@
           save();
           renderParent();
           renderToday();
-          renderShop();
+          renderWallet();
           toast('미션을 저장했어요.');
         },
         onDelete: function () {
@@ -883,7 +1129,7 @@
             renderParent();
             renderToday();
             renderWeek();
-            renderShop();
+            renderWallet();
             toast('미션을 지웠어요.');
           });
         }
@@ -899,21 +1145,35 @@
     var rBox = $('rewardEditor');
     rBox.textContent = '';
     state.rewards.forEach(function (r) {
-      rBox.appendChild(fieldRow({
-        emoji: r.emoji, label: r.label, num: r.cost, numMax: '999', numLabel: '필요한 별',
-        onSave: function (emoji, label, cost) {
-          if (!label) { toast('보상 내용을 적어 주세요.'); return; }
+      var block = document.createElement('div');
+      block.className = 'edit-block';
+
+      var note = document.createElement('p');
+      note.className = 'edit-note';
+
+      block.appendChild(fieldRow({
+        emoji: r.emoji, label: r.label, num: r.stars, numMax: '9999', numLabel: '필요한 별',
+        onNum: function (input) {
+          var upd = function () {
+            var v = clamp(parseInt(input.value, 10) || 0, 0, 9999);
+            note.textContent = '지금 기준 ⭐ ' + v + '개 = ' + wonText(wonOf(v));
+          };
+          input.addEventListener('input', upd);
+          upd();
+        },
+        onSave: function (emoji, label, stars) {
+          if (!label) { toast('소원 보상 내용을 적어 주세요.'); return; }
           r.emoji = emoji || '🎁';
-          r.label = label.slice(0, 40);
-          r.cost = clamp(parseInt(cost, 10) || 1, 1, 999);
+          r.label = label.slice(0, 30);
+          r.stars = clamp(parseInt(stars, 10) || 1, 1, 9999);
           save();
           renderParent();
-          renderShop();
-          toast('보상을 저장했어요.');
+          renderWallet();
+          toast('소원 보상을 저장했어요.');
         },
         onDelete: function () {
           confirmDialog({
-            title: '이 보상을 지울까요?',
+            title: '이 소원 보상을 지울까요?',
             body: '“' + r.label + '”',
             okText: '지우기', danger: true
           }).then(function (ok) {
@@ -921,17 +1181,26 @@
             state.rewards = state.rewards.filter(function (x) { return x.id !== r.id; });
             save();
             renderParent();
-            renderShop();
-            toast('보상을 지웠어요.');
+            renderWallet();
+            toast('소원 보상을 지웠어요.');
           });
         }
       }));
+      block.appendChild(note);
+      rBox.appendChild(block);
     });
     if (!state.rewards.length) {
       var rempty = document.createElement('p');
       rempty.className = 'muted small';
-      rempty.textContent = '보상이 없어요. 아래에서 추가해 주세요.';
+      rempty.textContent = '소원 보상이 없어요. 아래에서 추가해 주세요.';
       rBox.appendChild(rempty);
+    }
+
+    $('wonPerStarInput').value = state.wonPerStar;
+    var wishNote = $('newWishNote');
+    if (wishNote) {
+      var nv = parseInt($('newRewardCost').value, 10) || 6;
+      wishNote.textContent = '지금 기준 ⭐ ' + nv + '개 = ' + wonText(wonOf(nv));
     }
 
     $('backupOut').value = makeBackupCode();
@@ -945,7 +1214,8 @@
       rewards: state.rewards,
       days: state.days,
       log: state.log,
-      pin: state.pin
+      pin: state.pin,
+      wonPerStar: state.wonPerStar
     };
     var json = JSON.stringify(payload);
     var b64;
@@ -1006,7 +1276,7 @@
     if (name === 'today') renderToday();
     if (name === 'week') renderWeek();
     if (name === 'timer') renderTimer();
-    if (name === 'shop') renderShop();
+    if (name === 'wallet') renderWallet();
     if (name === 'parent') {
       if (unlocked) { $('lockCard').hidden = true; $('parentPanel').hidden = false; renderParent(); }
       else { $('lockCard').hidden = false; $('parentPanel').hidden = true; renderPin(); }
@@ -1020,7 +1290,7 @@
     renderToday();
     renderWeek();
     renderTimer();
-    renderShop();
+    renderWallet();
     if (unlocked) renderParent();
   }
 
@@ -1047,10 +1317,26 @@
       renderWeek();
     });
 
-    $('rewardGrid').addEventListener('click', function (ev) {
-      var btn = ev.target.closest('.r-btn');
+    $('wishGrid').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('.w-btn');
       if (!btn || btn.disabled) return;
-      exchangeReward(btn.dataset.id);
+      redeemReward(btn.dataset.id);
+    });
+
+    $('settleQuick').addEventListener('click', function (ev) {
+      var b = ev.target.closest('.quick-amt');
+      if (!b) return;
+      $('settleAmount').value = b.dataset.amount;
+      updateSettlePreview();
+    });
+    $('settleAmount').addEventListener('input', updateSettlePreview);
+    $('settleBtn').addEventListener('click', doSettle);
+
+    $('saveWonPerStar').addEventListener('click', saveWonPerStar);
+    $('newRewardCost').addEventListener('input', function () {
+      var v = parseInt($('newRewardCost').value, 10) || 0;
+      var note = $('newWishNote');
+      if (note) note.textContent = '지금 기준 ⭐ ' + v + '개 = ' + wonText(wonOf(v));
     });
 
     $('timerLabels').addEventListener('click', function (ev) {
@@ -1109,17 +1395,17 @@
 
     $('addReward').addEventListener('click', function () {
       var label = $('newRewardLabel').value.trim();
-      if (!label) { toast('보상 내용을 적어 주세요.'); $('newRewardLabel').focus(); return; }
+      if (!label) { toast('소원 보상 내용을 적어 주세요.'); $('newRewardLabel').focus(); return; }
       var emoji = $('newRewardEmoji').value.trim() || '🎁';
-      var cost = clamp(parseInt($('newRewardCost').value, 10) || 10, 1, 999);
-      state.rewards.push({ id: 'r' + uid(), emoji: emoji, label: label.slice(0, 40), cost: cost });
+      var stars = clamp(parseInt($('newRewardCost').value, 10) || 1, 1, 9999);
+      state.rewards.push({ id: 'r' + uid(), emoji: emoji, label: label.slice(0, 30), stars: stars });
       save();
       $('newRewardLabel').value = '';
       $('newRewardEmoji').value = '🎁';
-      $('newRewardCost').value = '10';
+      $('newRewardCost').value = '6';
       renderParent();
-      renderShop();
-      toast('보상을 추가했어요.');
+      renderWallet();
+      toast('소원 보상을 추가했어요.');
     });
 
     document.querySelectorAll('[data-grant]').forEach(function (b) {
@@ -1148,7 +1434,7 @@
     $('resetToday').addEventListener('click', function () {
       confirmDialog({
         title: '오늘 기록을 지울까요?',
-        body: '오늘 체크한 미션과 오늘 받은 별이 모두 사라져요.',
+        body: '오늘 체크한 미션과 오늘 받은 별·용돈이 모두 사라져요.',
         okText: '오늘 기록 지우기', danger: true
       }).then(function (ok) {
         if (!ok) return;
@@ -1163,9 +1449,9 @@
 
     $('resetStars').addEventListener('click', function () {
       confirmDialog({
-        title: '별 기록을 모두 지울까요?',
-        body: '지금까지 모은 별과 교환 내역이 사라져요. (미션과 보상 목록은 그대로예요.)',
-        okText: '별 기록 지우기', danger: true
+        title: '별·용돈 기록을 모두 지울까요?',
+        body: '지금까지 모은 별과 용돈, 정산·보상 내역이 사라져요. (미션과 소원 보상 목록은 그대로예요.)',
+        okText: '별·용돈 기록 지우기', danger: true
       }).then(function (ok) {
         if (!ok) return;
         state.log = [];
@@ -1179,7 +1465,7 @@
     $('resetAll').addEventListener('click', function () {
       confirmDialog({
         title: '처음 상태로 되돌릴까요?',
-        body: '미션·보상 목록과 모든 기록이 기본값으로 돌아가요.',
+        body: '미션·소원 보상 목록과 모든 기록이 기본값으로 돌아가요.',
         okText: '되돌리기', danger: true
       }).then(function (ok) {
         if (!ok) return;
@@ -1236,7 +1522,7 @@
         renderHeader();
         renderToday();
         renderWeek();
-        renderShop();
+        renderWallet();
         if (unlocked) renderParent();
       }
     });
@@ -1258,7 +1544,7 @@
         renderHeader();
         renderToday();
         renderWeek();
-        renderShop();
+        renderWallet();
       }
     }, 60000);
     init.dayKey = todayKey();

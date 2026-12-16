@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#FFF9EE">
 <title>반짝 학습 플래너 · 우리 아이 셀프 관리</title>
-<meta name="description" content="7~8세 아이를 위한 학습·생활습관 미션, 주간 스티커판, 집중 타이머, 별 보상 가게가 한 페이지에 담긴 학습 플래너입니다.">
+<meta name="description" content="7~8세 아이를 위한 학습·생활습관 미션, 주간 스티커판, 집중 타이머, 별을 용돈으로 바꿔 쓰는 용돈 지갑이 한 페이지에 담긴 학습 플래너입니다.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=4">
+<link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 <div class="sky-glow" aria-hidden="true"></div>
@@ -26,10 +26,17 @@
         <p id="todayDate" class="brand-sub">오늘도 반짝반짝!</p>
       </div>
     </div>
-    <div class="star-chip" id="starChip" title="지금 모은 별">
-      <span class="star-chip-icon" aria-hidden="true">⭐</span>
-      <b id="starBalance">0</b>
-      <span class="star-chip-label">개</span>
+    <div class="star-chip" id="starChip" title="지금 모은 별과 용돈">
+      <span class="chip-item">
+        <span class="star-chip-icon" aria-hidden="true">⭐</span>
+        <b id="starBalance">0</b>
+        <span class="star-chip-label">개</span>
+      </span>
+      <span class="chip-item">
+        <span class="star-chip-icon" aria-hidden="true">💰</span>
+        <b id="wonBalance">0</b>
+        <span class="star-chip-label">원</span>
+      </span>
     </div>
   </header>
 
@@ -43,8 +50,8 @@
     <button class="tab" type="button" data-view="timer" aria-controls="view-timer" aria-selected="false">
       <span class="tab-ico" aria-hidden="true">⏱️</span><span class="tab-txt">집중 타이머</span>
     </button>
-    <button class="tab" type="button" data-view="shop" aria-controls="view-shop" aria-selected="false">
-      <span class="tab-ico" aria-hidden="true">🎁</span><span class="tab-txt">별 가게</span>
+    <button class="tab" type="button" data-view="wallet" aria-controls="view-wallet" aria-selected="false">
+      <span class="tab-ico" aria-hidden="true">💰</span><span class="tab-txt">용돈 지갑</span>
     </button>
     <button class="tab" type="button" data-view="parent" aria-controls="view-parent" aria-selected="false">
       <span class="tab-ico" aria-hidden="true">🔒</span><span class="tab-txt">부모님</span>
@@ -148,28 +155,48 @@
       </div>
     </section>
 
-    <!-- 별 가게 -->
-    <section class="view" id="view-shop" role="tabpanel" aria-label="별 보상 가게" hidden>
-      <div class="card balance-card">
-        <div>
-          <p class="kicker">내 별</p>
-          <p class="balance-num">⭐ <b id="shopBalance">0</b></p>
+    <!-- 용돈 지갑 -->
+    <section class="view" id="view-wallet" role="tabpanel" aria-label="용돈 지갑" hidden>
+      <div class="card wallet-hero">
+        <div class="wallet-main">
+          <p class="kicker">지금 내 용돈</p>
+          <p class="wallet-won"><b id="walletWon">0</b><span>원</span></p>
+          <p class="wallet-stars"><span aria-hidden="true">⭐</span> 모은 별 <b id="walletStars">0</b>개</p>
         </div>
-        <p class="muted small">미션 1개 = ⭐1<br>모든 미션 완료 보너스 = ⭐2</p>
+        <div class="wallet-rate" id="walletRate">별 1개 = 50원</div>
       </div>
 
       <div class="section-head">
-        <h3>교환할 수 있어요</h3>
-        <span class="hint">부모님께 보여 주세요</span>
+        <h3>소원 보상</h3>
+        <span class="hint">돈 말고, 갖고 싶은 것도!</span>
       </div>
-      <div class="reward-grid" id="rewardGrid"></div>
-      <p class="empty" id="rewardEmpty" hidden>아직 보상이 없어요. <b>부모님</b> 탭에서 추가해 주세요.</p>
+      <div class="wish-grid" id="wishGrid"></div>
+      <p class="empty" id="wishEmpty" hidden>아직 소원 보상이 없어요. <b>부모님</b> 탭에서 추가해 주세요.</p>
+
+      <div class="card settle-card">
+        <div class="panel-head">
+          <h3>용돈 정산</h3>
+          <span class="hint">부모님과 함께!</span>
+        </div>
+        <p class="muted small" id="settleHint">현금으로 준 만큼 용돈에서 빠져요.</p>
+        <div class="quick-row" id="settleQuick"></div>
+        <div class="settle-form">
+          <div class="settle-amount">
+            <input class="in in-won" id="settleAmount" type="number" inputmode="numeric" min="0" step="1" placeholder="0" aria-label="정산할 금액(원)">
+            <span class="settle-unit">원</span>
+          </div>
+          <input class="in" id="settleMemo" type="text" maxlength="30" placeholder="메모 (예: 현금 지급, 문구점 간식)" aria-label="정산 메모">
+        </div>
+        <p class="settle-preview" id="settlePreview">금액을 적으면 별 몇 개인지 알려 드려요.</p>
+        <button class="btn btn-primary settle-btn" type="button" id="settleBtn">정산하기</button>
+      </div>
 
       <div class="section-head">
-        <h3>교환 내역</h3>
+        <h3>적립 · 정산 내역</h3>
+        <span class="hint">최신순</span>
       </div>
-      <ul class="history" id="exchangeHistory"></ul>
-      <p class="empty" id="historyEmpty" hidden>아직 교환한 보상이 없어요.</p>
+      <ul class="history wallet-history" id="walletHistory"></ul>
+      <p class="empty" id="walletHistoryEmpty" hidden>아직 내역이 없어요. 미션을 하면 별이 쌓여요!</p>
     </section>
 
     <!-- 부모님 관리 -->
@@ -178,7 +205,7 @@
       <div class="card lock-card" id="lockCard">
         <p class="lock-emoji" aria-hidden="true">🔒</p>
         <h2>부모님 관리 모드</h2>
-        <p class="muted">미션·보상 관리와 별 조정을 할 수 있어요.<br>기본 PIN은 <b>0000</b> 입니다.</p>
+        <p class="muted">미션·소원 보상 관리와 별 조정을 할 수 있어요.<br>기본 PIN은 <b>0000</b> 입니다.</p>
         <div class="pin-dots" id="pinDots" aria-live="polite"><i></i><i></i><i></i><i></i></div>
         <div class="keypad" id="keypad">
           <button type="button" data-key="1">1</button>
@@ -222,22 +249,38 @@
 
         <div class="card panel-card">
           <div class="panel-head">
-            <h3>별 보상 관리</h3>
-            <span class="hint">별을 몇 개 모으면 교환할까요?</span>
+            <h3>별 1개당 용돈</h3>
+            <span class="hint">지금 ⭐ <b id="parentStarInline">0</b>개 = <b id="parentWonInline">0</b>원</span>
           </div>
+          <div class="add-form rate-form">
+            <label class="rate-label" for="wonPerStarInput">별 1개 =</label>
+            <input class="in in-num" id="wonPerStarInput" type="number" min="1" max="10000" step="1" value="50" aria-label="별 1개당 용돈(원)">
+            <span class="rate-unit">원</span>
+            <button class="btn btn-primary btn-sm" type="button" id="saveWonPerStar">저장</button>
+          </div>
+          <p class="muted small">별 값을 바꾸면 지금 모은 별의 용돈도 새 기준으로 다시 계산돼요. (예: 별 10개 · 100원 → 1,000원)</p>
+        </div>
+
+        <div class="card panel-card">
+          <div class="panel-head">
+            <h3>소원 보상 관리</h3>
+            <span class="hint">별 몇 개로 줄까요?</span>
+          </div>
+          <p class="muted small">TV 보기, 친구네 놀러가기, 해외여행처럼 <b>돈 대신 갖고 싶은 것</b>도 여기에 넣어 두세요.</p>
           <div class="edit-list" id="rewardEditor"></div>
           <div class="add-form">
             <input class="in in-emoji" id="newRewardEmoji" type="text" maxlength="4" value="🎁" aria-label="보상 이모지">
-            <input class="in" id="newRewardLabel" type="text" maxlength="40" placeholder="새 보상 (예: 영화 보기)" aria-label="보상 내용">
-            <input class="in in-num" id="newRewardCost" type="number" min="1" max="999" value="10" aria-label="필요한 별">
+            <input class="in" id="newRewardLabel" type="text" maxlength="30" placeholder="새 소원 (예: TV 보기)" aria-label="소원 보상 내용">
+            <input class="in in-num" id="newRewardCost" type="number" min="1" max="9999" value="6" aria-label="필요한 별">
             <button class="btn btn-primary btn-sm" type="button" id="addReward">추가</button>
           </div>
+          <p class="edit-note" id="newWishNote">지금 기준 ⭐ 6개 = 300원</p>
         </div>
 
         <div class="card panel-card">
           <div class="panel-head">
             <h3>별 지급·초기화</h3>
-            <span class="hint">현재 ⭐ <b id="parentBalance">0</b></span>
+            <span class="hint">현재 ⭐ <b id="parentBalance">0</b> · 💰 <b id="parentWonBalance">0</b>원</span>
           </div>
           <div class="star-tools">
             <button class="btn btn-chip" type="button" data-grant="1">+1</button>
@@ -249,7 +292,7 @@
           </div>
           <div class="danger-row">
             <button class="btn btn-ghost btn-sm" type="button" id="resetToday">오늘 기록만 초기화</button>
-            <button class="btn btn-ghost btn-sm" type="button" id="resetStars">별 기록 초기화</button>
+            <button class="btn btn-ghost btn-sm" type="button" id="resetStars">별·용돈 기록 초기화</button>
             <button class="btn btn-danger-ghost btn-sm" type="button" id="resetAll">처음 상태로 되돌리기</button>
           </div>
         </div>
@@ -305,6 +348,6 @@
   </div>
 </div>
 
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
