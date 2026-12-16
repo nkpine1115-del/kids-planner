@@ -335,6 +335,7 @@
     state = normalize(data);
     writeLocal();
     renderAll();
+    setSyncStatus('online');
     toast('🔄 다른 기기와 맞췄어요');
   }
 
