@@ -29,6 +29,18 @@
   // 예전 '별 가게' 기본 보상 — 이 조합이 그대로 남아 있으면 새 소원 보상으로 바꿔 드려요.
   var LEGACY_REWARD_LABELS = ['좋아하는 간식', '보드게임 1판', '주말 나들이 메뉴 고르기'];
 
+  // 프로젝트 목표 — 하루 미션과 달리 여러 날(여러 단계)에 걸쳐 해내는 큰 목표예요.
+  //   target 1  = 한 번에 달성 (예: 문제집 1권 다 풀기)
+  //   target 10 = 10단계를 채우면 달성 (예: 동화책 10권 읽기)
+  var DEFAULT_PROJECTS = [
+    { emoji: '📕', label: '문제집 1권 다 풀기', stars: 10, target: 1 },
+    { emoji: '📚', label: '동화책 10권 읽기', stars: 5, target: 10 }
+  ];
+  var MIN_PROJECT_STARS = 1;
+  var MAX_PROJECT_STARS = 100;
+  var MIN_PROJECT_TARGET = 1;
+  var MAX_PROJECT_TARGET = 100;
+
   var DEFAULT_WON_PER_STAR = 50;
   var MIN_WON_PER_STAR = 1;
   var MAX_WON_PER_STAR = 10000;
@@ -82,12 +94,18 @@
 
   /* ---------------- state ---------------- */
   function defaults() {
-    var st = { v: 2, missions: [], rewards: [], days: {}, log: [], pin: '0000', wonPerStar: DEFAULT_WON_PER_STAR, wonBalance: 0, createdAt: Date.now() };
+    var st = { v: 2, missions: [], rewards: [], projects: [], days: {}, log: [], pin: '0000', wonPerStar: DEFAULT_WON_PER_STAR, wonBalance: 0, createdAt: Date.now() };
     DEFAULT_MISSIONS.forEach(function (m, i) {
       st.missions.push({ id: 'm' + (i + 1), emoji: m.emoji, label: m.label, stars: m.stars });
     });
     DEFAULT_REWARDS.forEach(function (r, i) {
       st.rewards.push({ id: 'r' + (i + 1), emoji: r.emoji, label: r.label, won: r.won });
+    });
+    DEFAULT_PROJECTS.forEach(function (p, i) {
+      st.projects.push({
+        id: 'p' + (i + 1), emoji: p.emoji, label: p.label, stars: p.stars,
+        target: p.target, progress: 0, completedCount: 0, lastCompletedAt: ''
+      });
     });
     return st;
   }
@@ -146,6 +164,24 @@
     var isLegacyRewards = out.rewards.length === LEGACY_REWARD_LABELS.length &&
       out.rewards.every(function (r, i) { return r.label === LEGACY_REWARD_LABELS[i]; });
     if (isLegacyRewards) out.rewards = defaults().rewards;
+
+    // 프로젝트 목표 — 예전 저장 데이터·방 데이터에 projects 가 없으면 기본 예시 2개로 시작해요.
+    // (한 번 저장된 뒤에는 아이가/부모님이 지운 빈 목록도 그대로 존중합니다)
+    out.projects = Array.isArray(st.projects) ? st.projects.filter(function (p) {
+      return p && typeof p.label === 'string';
+    }).map(function (p, i) {
+      var target = clamp(parseInt(p.target, 10) || 1, MIN_PROJECT_TARGET, MAX_PROJECT_TARGET);
+      return {
+        id: typeof p.id === 'string' && p.id ? p.id : 'p' + (i + 1) + uid(),
+        emoji: typeof p.emoji === 'string' && p.emoji ? p.emoji : '🎯',
+        label: String(p.label).slice(0, 40),
+        stars: clamp(parseInt(p.stars, 10) || 1, MIN_PROJECT_STARS, MAX_PROJECT_STARS),
+        target: target,
+        progress: clamp(parseInt(p.progress, 10) || 0, 0, target),
+        completedCount: clamp(parseInt(p.completedCount, 10) || 0, 0, 9999),
+        lastCompletedAt: typeof p.lastCompletedAt === 'string' ? p.lastCompletedAt : ''
+      };
+    }) : out.projects;
 
     out.days = {};
     if (st.days && typeof st.days === 'object') {
@@ -283,6 +319,7 @@
       createdAt: state.createdAt,
       missions: state.missions,
       rewards: state.rewards,
+      projects: state.projects,
       days: state.days,
       log: state.log,
       pin: state.pin,
@@ -453,9 +490,9 @@
     state.missions.forEach(function (m) { if (countOf(k, m.id) > 0) n++; });
     return n;
   }
-  // 학습으로 모은 별·용돈이 담긴 내역인지 (미션 기본·추가, 모두 완료 보너스)
+  // 학습으로 모은 별·용돈이 담긴 내역인지 (미션 기본·추가, 모두 완료 보너스, 프로젝트 달성)
   function isStudyReason(r) {
-    return r === 'mission' || r === 'mission-extra' || r === 'perfect';
+    return r === 'mission' || r === 'mission-extra' || r === 'perfect' || r === 'project';
   }
   // 하루 요약 — 모은 별·용돈, 한 미션 수, 모두 완료 여부
   function dayStats(k) {
@@ -826,6 +863,241 @@
 
     $('missionEmpty').hidden = total > 0;
     $('todayKicker').textContent = total ? '오늘의 미션 · ' + state.missions.length + '개' : '오늘의 미션';
+
+    // 프로젝트 목표는 오늘의 미션 진행률과 따로 보여 줘요.
+    renderProjects();
+  }
+
+  /* ---------------- 프로젝트 목표 (여러 날 걸리는 큰 목표) ---------------- */
+  function findProject(id) {
+    var p = null;
+    state.projects.forEach(function (x) { if (x.id === id) p = x; });
+    return p;
+  }
+  function isProjectDone(p) {
+    return !!(p && p.target > 0 && p.progress >= p.target);
+  }
+  function projectWon(p) {
+    return (parseInt(p.stars, 10) || 0) * state.wonPerStar;
+  }
+
+  // 달성 적립 — 별·용돈·지갑 내역을 딱 한 번만 남겨요.
+  function awardProject(p) {
+    p.progress = p.target;
+    p.completedCount = clamp((parseInt(p.completedCount, 10) || 0) + 1, 0, 9999);
+    p.lastCompletedAt = todayKey();
+    addLog(p.stars, 'project', todayKey(), p.id, p.label, p.stars * state.wonPerStar, state.wonPerStar, 0);
+  }
+
+  function refreshProjectViews() {
+    renderBalance();
+    renderToday();
+    renderWeek();
+    renderWallet();
+    if (unlocked) renderParent();
+  }
+
+  // '달성하기' / 부모님의 '지금 완료' — 진행도와 상관없이 한 번에 완료
+  function finishProject(id) {
+    var p = findProject(id);
+    if (!p || isProjectDone(p)) return false;
+    awardProject(p);
+    save();
+    refreshProjectViews();
+    return true;
+  }
+
+  // '+1 진행' / '−1' — 목표 단계를 채우면 그 자리에서 달성 처리
+  function stepProject(id, delta) {
+    var p = findProject(id);
+    if (!p || isProjectDone(p)) return null;
+    p.progress = clamp((parseInt(p.progress, 10) || 0) + delta, 0, p.target);
+    var done = isProjectDone(p);
+    if (done) awardProject(p);
+    save();
+    refreshProjectViews();
+    return done ? 'done' : 'step';
+  }
+
+  // 완료를 되돌리기 — 가장 최근 적립 내역 한 건을 지우고 진행도를 한 칸 모자라게 되돌림
+  function undoProject(id) {
+    var p = findProject(id);
+    if (!p) return false;
+    var idx = -1, ts = -1;
+    state.log.forEach(function (e, i) {
+      if (e.reason === 'project' && e.ref === p.id && (Number(e.ts) || 0) >= ts) {
+        ts = Number(e.ts) || 0;
+        idx = i;
+      }
+    });
+    if (idx >= 0) state.log.splice(idx, 1);
+    p.completedCount = Math.max(0, (parseInt(p.completedCount, 10) || 0) - 1);
+    p.progress = Math.max(0, p.target - 1);
+    var last = '';
+    state.log.forEach(function (e) { if (e.reason === 'project' && e.ref === p.id) last = e.date || last; });
+    p.lastCompletedAt = last;
+    save();
+    refreshProjectViews();
+    return true;
+  }
+
+  function projectBtn(cls, text, attr, val, aria) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = cls;
+    b.textContent = text;
+    b.setAttribute('data-' + attr, val);
+    if (aria) b.setAttribute('aria-label', aria);
+    return b;
+  }
+
+  function renderProjects() {
+    var list = $('projectList');
+    if (!list) return;
+    list.textContent = '';
+
+    state.projects.forEach(function (p) {
+      var done = isProjectDone(p);
+      var count = parseInt(p.completedCount, 10) || 0;
+
+      var card = document.createElement('div');
+      card.className = 'project-card' + (done ? ' is-done' : '');
+      card.dataset.id = p.id;
+
+      var emoji = document.createElement('div');
+      emoji.className = 'p-emoji';
+      emoji.textContent = p.emoji;
+
+      var body = document.createElement('div');
+      body.className = 'p-body';
+
+      var top = document.createElement('div');
+      top.className = 'p-top';
+
+      var label = document.createElement('span');
+      label.className = 'p-label';
+      label.textContent = p.label;
+
+      var reward = document.createElement('span');
+      reward.className = 'p-reward';
+      reward.textContent = '⭐ ' + p.stars + '개 · 약 ' + wonText(projectWon(p));
+
+      top.appendChild(label);
+      top.appendChild(reward);
+      body.appendChild(top);
+
+      var meta = document.createElement('div');
+      meta.className = 'p-meta';
+      if (done) {
+        var badge = document.createElement('span');
+        badge.className = 'p-badge';
+        badge.textContent = '✅ 완료!';
+        meta.appendChild(badge);
+      } else if (p.target > 1) {
+        var cnt = document.createElement('span');
+        cnt.className = 'p-count';
+        cnt.textContent = p.progress + ' / ' + p.target;
+        meta.appendChild(cnt);
+      } else {
+        var once = document.createElement('span');
+        once.className = 'p-count';
+        once.textContent = '한 번에 달성하는 목표';
+        meta.appendChild(once);
+      }
+      if (count > 0) {
+        var times = document.createElement('span');
+        times.className = 'p-times';
+        times.textContent = '지금까지 ' + count + '회 달성';
+        meta.appendChild(times);
+      }
+      body.appendChild(meta);
+
+      if (p.target > 1) {
+        var bar = document.createElement('div');
+        bar.className = 'p-bar';
+        var fill = document.createElement('i');
+        fill.style.width = Math.round((p.progress / p.target) * 100) + '%';
+        bar.appendChild(fill);
+        body.appendChild(bar);
+      }
+
+      var actions = document.createElement('div');
+      actions.className = 'p-actions';
+      if (done) {
+        actions.appendChild(projectBtn('p-btn', '🔄 다시 도전하기', 'predo', p.id, p.label + ' 다시 도전하기'));
+        if (p.lastCompletedAt === todayKey()) {
+          actions.appendChild(projectBtn('p-btn p-btn-ghost', '방금 완료 취소', 'pundo', p.id, p.label + ' 방금 받은 별 되돌리기'));
+        }
+      } else if (p.target > 1) {
+        actions.appendChild(projectBtn('p-btn p-btn-main', '+1 진행', 'padd', p.id, p.label + ' 한 단계 진행'));
+        var sub = projectBtn('p-sub', '−1', 'psub', p.id, p.label + ' 한 단계 되돌리기');
+        if (!(p.progress > 0)) sub.disabled = true;
+        actions.appendChild(sub);
+      } else {
+        actions.appendChild(projectBtn('p-btn p-btn-main', '달성하기 ⭐' + p.stars, 'pdone', p.id, p.label + ' 달성 (+' + p.stars + '별)'));
+      }
+      body.appendChild(actions);
+
+      card.appendChild(emoji);
+      card.appendChild(body);
+      list.appendChild(card);
+    });
+
+    var emptyEl = $('projectEmpty');
+    if (emptyEl) emptyEl.hidden = state.projects.length > 0;
+  }
+
+  function onProjectDone(id) {
+    var p = findProject(id);
+    if (!p) return;
+    if (!finishProject(id)) return;
+    confetti(40);
+    burst(window.innerWidth / 2, 170, 12);
+    chime();
+    toast(p.emoji + ' ' + p.label + ' 달성! +' + p.stars + '⭐ (+' + wonText(projectWon(p)) + ')');
+  }
+
+  function onProjectStep(id, delta) {
+    var p = findProject(id);
+    if (!p) return;
+    var r = stepProject(id, delta);
+    if (r === 'done') {
+      confetti(40);
+      chime();
+      toast(p.emoji + ' ' + p.label + ' 목표 달성! +' + p.stars + '⭐ (+' + wonText(projectWon(p)) + ')');
+    } else if (r === 'step' && delta > 0) {
+      toast(p.emoji + ' ' + p.label + ' ' + p.progress + ' / ' + p.target + ' 단계!');
+    }
+  }
+
+  function onProjectRedo(id) {
+    var p = findProject(id);
+    if (!p) return;
+    confirmDialog({
+      title: '다시 도전할까요?',
+      body: '“' + p.label + '”\n진행도를 0으로 돌리고 다음 권·다음 회차를 시작해요.\n지금까지 ' + (parseInt(p.completedCount, 10) || 0) + '회 달성한 기록과 받은 별·용돈은 그대로예요.',
+      okText: '다시 도전'
+    }).then(function (ok) {
+      if (!ok) return;
+      p.progress = 0;
+      save();
+      refreshProjectViews();
+      toast('다시 도전! 0부터 다시 채워요.');
+    });
+  }
+
+  function onProjectUndo(id) {
+    var p = findProject(id);
+    if (!p) return;
+    confirmDialog({
+      title: '완료를 되돌릴까요?',
+      body: '“' + p.label + '”\n방금 받은 +' + p.stars + '⭐(' + wonText(projectWon(p)) + ')와 지갑 내역이 사라지고,\n진행도는 ' + Math.max(0, p.target - 1) + ' / ' + p.target + '로 돌아가요.',
+      okText: '되돌리기', danger: true
+    }).then(function (ok) {
+      if (!ok) return;
+      undoProject(id);
+      toast('완료를 되돌렸어요.');
+    });
   }
 
   function findMission(id) {
@@ -1194,6 +1466,10 @@
         ico.textContent = '🎉';
         what.textContent = '모든 미션 완료 보너스';
         sub.textContent = '보너스 · ' + timeLabel(e.ts);
+      } else if (e.reason === 'project') {
+        ico.textContent = '🎯';
+        what.textContent = '🎯 ' + (e.label || '프로젝트 달성');
+        sub.textContent = '프로젝트 달성 · ' + timeLabel(e.ts);
       } else {
         var mm = findMission(e.ref);
         var ex = e.extra || 0;
@@ -1490,6 +1766,7 @@
       return { emoji: m ? m.emoji : '📋', title: e.label || '미션 완료', tag: '미션 적립' };
     }
     if (e.reason === 'perfect') return { emoji: '🎉', title: '모든 미션 완료 보너스', tag: '보너스 적립' };
+    if (e.reason === 'project') return { emoji: '🎯', title: '🎯 ' + (e.label || '프로젝트 달성'), tag: '프로젝트 달성' };
     if (e.reason === 'manual') {
       var minus = (Number(e.delta) || 0) < 0;
       var hasReason = !!(e.label && e.label !== '부모님 지급');
@@ -1827,6 +2104,170 @@
     return row;
   }
 
+  function projectEditRow(p) {
+    var block = document.createElement('div');
+    block.className = 'edit-block project-edit';
+
+    // 1줄: 이모지 · 목표 이름
+    var row1 = document.createElement('div');
+    row1.className = 'edit-row';
+
+    var e = document.createElement('input');
+    e.className = 'in in-emoji';
+    e.type = 'text';
+    e.maxLength = 4;
+    e.value = p.emoji;
+    e.setAttribute('aria-label', '프로젝트 이모지');
+
+    var l = document.createElement('input');
+    l.className = 'in';
+    l.type = 'text';
+    l.maxLength = 40;
+    l.value = p.label;
+    l.setAttribute('aria-label', '프로젝트 목표 이름');
+
+    row1.appendChild(e);
+    row1.appendChild(l);
+
+    // 2줄: 보상 별 · 목표 단계 · 저장 · 삭제
+    var row2 = document.createElement('div');
+    row2.className = 'edit-row p-edit-row';
+
+    var sLbl = document.createElement('span');
+    sLbl.className = 'p-edit-lbl';
+    sLbl.textContent = '보상';
+
+    var s = document.createElement('input');
+    s.className = 'in in-num';
+    s.type = 'number';
+    s.min = String(MIN_PROJECT_STARS);
+    s.max = String(MAX_PROJECT_STARS);
+    s.step = '1';
+    s.value = p.stars;
+    s.setAttribute('aria-label', '보상 별 개수');
+
+    var sUnit = document.createElement('span');
+    sUnit.className = 'p-edit-lbl';
+    sUnit.textContent = '⭐';
+
+    var tLbl = document.createElement('span');
+    tLbl.className = 'p-edit-lbl';
+    tLbl.textContent = '목표';
+
+    var t = document.createElement('input');
+    t.className = 'in in-num';
+    t.type = 'number';
+    t.min = String(MIN_PROJECT_TARGET);
+    t.max = String(MAX_PROJECT_TARGET);
+    t.step = '1';
+    t.value = p.target;
+    t.setAttribute('aria-label', '목표 단계 수');
+
+    var tUnit = document.createElement('span');
+    tUnit.className = 'p-edit-lbl';
+    tUnit.textContent = '단계';
+
+    var saveBtn = document.createElement('button');
+    saveBtn.type = 'button';
+    saveBtn.className = 'btn btn-primary btn-sm';
+    saveBtn.textContent = '저장';
+
+    var delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-ghost btn-sm';
+    delBtn.textContent = '삭제';
+
+    row2.appendChild(sLbl);
+    row2.appendChild(s);
+    row2.appendChild(sUnit);
+    row2.appendChild(tLbl);
+    row2.appendChild(t);
+    row2.appendChild(tUnit);
+    row2.appendChild(saveBtn);
+    row2.appendChild(delBtn);
+
+    // 3줄: 지금 상태 + 부모님용 완료/취소 버튼
+    var row3 = document.createElement('div');
+    row3.className = 'edit-row p-status-row';
+
+    var done = isProjectDone(p);
+    var status = document.createElement('span');
+    status.className = 'p-edit-status';
+    status.textContent = (done ? '✅ 완료' : '진행 ' + p.progress + ' / ' + p.target) +
+      ' · 지금까지 ' + (parseInt(p.completedCount, 10) || 0) + '회 달성';
+    row3.appendChild(status);
+
+    if (done) {
+      var undoBtn = document.createElement('button');
+      undoBtn.type = 'button';
+      undoBtn.className = 'btn btn-ghost btn-sm';
+      undoBtn.textContent = '완료 취소';
+      undoBtn.addEventListener('click', function () { onProjectUndo(p.id); });
+      row3.appendChild(undoBtn);
+    } else {
+      var nowBtn = document.createElement('button');
+      nowBtn.type = 'button';
+      nowBtn.className = 'btn btn-soft btn-sm';
+      nowBtn.textContent = '지금 완료 (⭐' + p.stars + ' 주기)';
+      nowBtn.addEventListener('click', function () {
+        confirmDialog({
+          title: '지금 완료로 별을 줄까요?',
+          body: '“' + p.label + '”\n별 ' + p.stars + '개와 용돈 ' + wonText(projectWon(p)) + '이 적립돼요.' +
+            (p.target > 1 ? '\n(진행도 ' + p.progress + ' / ' + p.target + ' → ' + p.target + ' / ' + p.target + ')' : ''),
+          okText: '완료하고 주기'
+        }).then(function (ok) {
+          if (!ok) return;
+          if (!finishProject(p.id)) return;
+          toast(p.emoji + ' ' + p.label + ' 완료! +' + p.stars + '⭐ (+' + wonText(projectWon(p)) + ')');
+        });
+      });
+      row3.appendChild(nowBtn);
+    }
+
+    saveBtn.addEventListener('click', function () {
+      var label = l.value.trim();
+      if (!label) { toast('목표 이름을 적어 주세요.'); return; }
+      var stars = parseInt(s.value, 10);
+      if (!(stars > 0)) { toast('보상 별을 1개 이상으로 적어 주세요.'); return; }
+      var target = parseInt(t.value, 10);
+      if (!(target > 0)) { toast('목표 단계를 1 이상으로 적어 주세요.'); return; }
+
+      var wasDone = isProjectDone(p);
+      p.emoji = e.value.trim() || '🎯';
+      p.label = label.slice(0, 40);
+      p.stars = clamp(stars, MIN_PROJECT_STARS, MAX_PROJECT_STARS);
+      p.target = clamp(target, MIN_PROJECT_TARGET, MAX_PROJECT_TARGET);
+      // 목표 단계를 줄여도 이미 받은 별을 두 번 주지 않도록, 아직 완료 전이면 한 칸 모자라게 맞춰요.
+      p.progress = wasDone ? p.target : clamp(parseInt(p.progress, 10) || 0, 0, Math.max(0, p.target - 1));
+      save();
+      renderParent();
+      renderToday();
+      renderWallet();
+      toast('프로젝트 목표를 저장했어요.');
+    });
+
+    delBtn.addEventListener('click', function () {
+      confirmDialog({
+        title: '이 프로젝트 목표를 지울까요?',
+        body: '“' + p.label + '”\n이미 받은 별·용돈과 지갑 내역은 그대로 남아요.',
+        okText: '지우기', danger: true
+      }).then(function (ok) {
+        if (!ok) return;
+        state.projects = state.projects.filter(function (x) { return x.id !== p.id; });
+        save();
+        renderParent();
+        renderToday();
+        renderWallet();
+        toast('프로젝트 목표를 지웠어요.');
+      });
+    });
+
+    block.appendChild(row1);
+    block.appendChild(row2);
+    block.appendChild(row3);
+    return block;
+  }
+
   function renderParent() {
     renderBalance();
 
@@ -1873,6 +2314,20 @@
       empty.className = 'muted small';
       empty.textContent = '미션이 없어요. 아래에서 추가해 주세요.';
       mBox.appendChild(empty);
+    }
+
+    var pBox = $('projectEditor');
+    if (pBox) {
+      pBox.textContent = '';
+      state.projects.forEach(function (p) {
+        pBox.appendChild(projectEditRow(p));
+      });
+      if (!state.projects.length) {
+        var pempty = document.createElement('p');
+        pempty.className = 'muted small';
+        pempty.textContent = '프로젝트 목표가 없어요. 아래에서 추가해 주세요.';
+        pBox.appendChild(pempty);
+      }
     }
 
     var rBox = $('rewardEditor');
@@ -1948,6 +2403,7 @@
       createdAt: state.createdAt,
       missions: state.missions,
       rewards: state.rewards,
+      projects: state.projects,
       days: state.days,
       log: state.log,
       pin: state.pin,
@@ -2045,6 +2501,19 @@
       var btn = ev.target.closest('.mission');
       if (!btn) return;
       toggleMission(btn.dataset.id);
+    });
+
+    $('projectList').addEventListener('click', function (ev) {
+      var done = ev.target.closest('[data-pdone]');
+      if (done) { onProjectDone(done.dataset.pdone); return; }
+      var add = ev.target.closest('[data-padd]');
+      if (add) { onProjectStep(add.dataset.padd, 1); return; }
+      var sub = ev.target.closest('[data-psub]');
+      if (sub) { if (!sub.disabled) onProjectStep(sub.dataset.psub, -1); return; }
+      var redo = ev.target.closest('[data-predo]');
+      if (redo) { onProjectRedo(redo.dataset.predo); return; }
+      var undo = ev.target.closest('[data-pundo]');
+      if (undo) { onProjectUndo(undo.dataset.pundo); return; }
     });
 
     $('periodSeg').addEventListener('click', function (ev) {
@@ -2177,6 +2646,33 @@
       renderToday();
       renderWeek();
       toast('미션을 추가했어요.');
+    });
+
+    $('addProject').addEventListener('click', function () {
+      var label = $('newProjectLabel').value.trim();
+      if (!label) { toast('목표 이름을 적어 주세요.'); $('newProjectLabel').focus(); return; }
+      var stars = parseInt($('newProjectStars').value, 10);
+      if (!(stars > 0)) { toast('보상 별을 1개 이상으로 적어 주세요.'); $('newProjectStars').focus(); return; }
+      var target = parseInt($('newProjectTarget').value, 10);
+      if (!(target > 0)) { toast('목표 단계를 1 이상으로 적어 주세요.'); $('newProjectTarget').focus(); return; }
+      state.projects.push({
+        id: 'p' + uid(),
+        emoji: $('newProjectEmoji').value.trim() || '🎯',
+        label: label.slice(0, 40),
+        stars: clamp(stars, MIN_PROJECT_STARS, MAX_PROJECT_STARS),
+        target: clamp(target, MIN_PROJECT_TARGET, MAX_PROJECT_TARGET),
+        progress: 0,
+        completedCount: 0,
+        lastCompletedAt: ''
+      });
+      save();
+      $('newProjectLabel').value = '';
+      $('newProjectEmoji').value = '🎯';
+      $('newProjectStars').value = '5';
+      $('newProjectTarget').value = '1';
+      renderParent();
+      renderToday();
+      toast('프로젝트 목표를 추가했어요.');
     });
 
     $('addReward').addEventListener('click', function () {
