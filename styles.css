@@ -104,7 +104,7 @@ button{font-family:inherit;color:inherit;}
 .today-buddy[data-mood="full"] .m-mouth-idle{display:none;}
 .today-buddy[data-mood="full"] .m-mouth-open{display:inline;}
 .today-buddy[data-mood="full"] .m-spark{display:inline;animation:twinkle 2.4s ease-in-out infinite;}
-.head-buddy{width:2.1em;height:2.1em;vertical-align:-.62em;margin-right:6px;filter:drop-shadow(0 3px 6px rgba(120,110,170,.18));}
+.head-buddy{width:2.5em;height:2.5em;padding:1px;vertical-align:-.82em;margin-right:7px;background:radial-gradient(circle at 35% 25%,#FBF7FF,#EEE4FF);border-radius:50%;box-shadow:0 3px 8px rgba(150,120,200,.20);}
 
 /* ---------- top bar ---------- */
 .topbar{
