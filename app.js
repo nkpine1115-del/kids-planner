@@ -721,7 +721,9 @@
     } catch (e) {
       label = (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + DOW[now.getDay()] + '요일';
     }
-    $('todayDate').textContent = label + ' · 오늘도 반짝반짝!';
+    var narrow = false;
+    try { narrow = window.matchMedia('(max-width:430px)').matches; } catch (e) { narrow = false; }
+    $('todayDate').textContent = label + (narrow ? ' · 반짝반짝!' : ' · 오늘도 반짝반짝!');
     renderBalance();
   }
 
@@ -749,7 +751,7 @@
 
   /* ---------------- render: today ---------------- */
   function cheerFor(pct) {
-    if (pct >= 100) return '오늘 미션 모두 완료! 구름 강아지가 꼬리를 흔들어요 🎉 (+2⭐ 보너스)';
+    if (pct >= 100) return '모두 완료! 구름 강아지가 꼬리를 흔들어요 🎉 (+2⭐ 보너스)';
     if (pct >= 50) return '거의 다 왔어요! 조금만 더 힘내요 ☁️';
     if (pct > 0) return '하나씩 하고 있어요. 잘하고 있어요!';
     return '첫 미션을 골라 볼까요?';
