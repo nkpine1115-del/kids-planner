@@ -427,6 +427,7 @@ button{font-family:inherit;color:inherit;}
 .ym-sub{font-size:.68rem;font-weight:700;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .ym-stars{flex:0 0 auto;font-family:var(--font-head);font-size:.94rem;color:#B08A17;white-space:nowrap;}
 .year-hint{padding:12px 4px 0;}
+.stat-note{padding:0 8px;line-height:1.5;}
 
 /* 부모님 별 지급 사유 */
 .grant-reason{margin-bottom:10px;}
