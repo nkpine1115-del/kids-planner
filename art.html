@@ -7,7 +7,8 @@
  svg.ch{display:block}
  .big{width:240px;height:240px} .mid{width:120px;height:120px} .sm{width:64px;height:64px} .xs{width:40px;height:40px}
  .badge{width:58px;height:58px;border-radius:22px;overflow:hidden;display:grid;place-items:center;background:radial-gradient(circle at 30% 22%,#fff,#E7F5FF 62%,#DCEBFF);border:2px solid #D3EAFC}
- .badge svg{width:100%;height:100%;transform:scale(1.34);transform-origin:50% 46%}
+ .badge svg{width:100%;height:100%}
+ .b2{width:74px;height:74px;border-radius:26px}
 </style></head><body>
 <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>
   <linearGradient id="furDog" x1="0" y1="0" x2="0" y2="1">
@@ -51,23 +52,56 @@
   </symbol>
   <symbol id="ch-dog" viewBox="0 0 200 190">
     <use href="#ch-dog-body"/>
-    <ellipse cx="85" cy="101" rx="5.4" ry="7.4" fill="#3D4B66"/>
-    <ellipse cx="115" cy="101" rx="5.4" ry="7.4" fill="#3D4B66"/>
-    <circle cx="83" cy="97.6" r="1.9" fill="#fff"/><circle cx="113" cy="97.6" r="1.9" fill="#fff"/>
-    <path d="M93 115 Q100 122 107 115" fill="none" stroke="#3D4B66" stroke-width="2.8" stroke-linecap="round"/>
+    <ellipse cx="84" cy="102" rx="6" ry="8.2" fill="#3D4B66"/>
+    <ellipse cx="116" cy="102" rx="6" ry="8.2" fill="#3D4B66"/>
+    <circle cx="81.6" cy="98.2" r="2.2" fill="#fff"/><circle cx="113.6" cy="98.2" r="2.2" fill="#fff"/>
+    <path d="M92 116 Q100 124 108 116" fill="none" stroke="#3D4B66" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+
+
+  <!-- 헤더 배지용 얼굴 (작은 크기에 맞춘 버전) -->
+  <symbol id="ch-dog-badge" viewBox="0 0 120 120">
+    <g fill="url(#furDog)" stroke="#CFE6F9" stroke-width="4" stroke-linejoin="round" paint-order="stroke">
+      <path d="M46 64 C30 60 8 46 3 54 C-1 62 18 74 34 77 C42 78 48 72 46 64 Z"/>
+      <path d="M74 64 C90 60 112 46 117 54 C121 62 102 74 86 77 C78 78 72 72 74 64 Z"/>
+    </g>
+    <path d="M44 64 C32 61 14 51 9 55 C5 59 18 68 32 71 C39 72 45 69 44 64 Z" fill="#FFE2EA" opacity=".7"/>
+    <path d="M76 64 C88 61 106 51 111 55 C115 59 102 68 88 71 C81 72 75 69 76 64 Z" fill="#FFE2EA" opacity=".7"/>
+    <g fill="#CFE6F9">
+      <circle cx="60" cy="66" r="36"/><circle cx="40" cy="74" r="19"/><circle cx="80" cy="74" r="19"/>
+      <circle cx="47" cy="48" r="17"/><circle cx="73" cy="48" r="17"/><circle cx="60" cy="42" r="19"/>
+    </g>
+    <g fill="url(#furDog)">
+      <circle cx="60" cy="66" r="33"/><circle cx="40" cy="74" r="17"/><circle cx="80" cy="74" r="17"/>
+      <circle cx="47" cy="48" r="14"/><circle cx="73" cy="48" r="14"/><circle cx="60" cy="42" r="16"/>
+    </g>
+    <ellipse cx="36" cy="74" rx="8" ry="5" fill="#FFB6C8" opacity=".65"/>
+    <ellipse cx="84" cy="74" rx="8" ry="5" fill="#FFB6C8" opacity=".65"/>
+    <ellipse cx="50" cy="64" rx="4.6" ry="6.2" fill="#3D4B66"/>
+    <ellipse cx="70" cy="64" rx="4.6" ry="6.2" fill="#3D4B66"/>
+    <circle cx="48.2" cy="61.2" r="1.7" fill="#fff"/><circle cx="68.2" cy="61.2" r="1.7" fill="#fff"/>
+    <ellipse cx="60" cy="70" rx="2.8" ry="2" fill="#6FC4F2"/>
+    <path d="M55 73 Q60 78 65 73" fill="none" stroke="#3D4B66" stroke-width="2.3" stroke-linecap="round"/>
+    <g>
+      <path d="M78 30 C70 22 58 21 57 27 C56 33 67 36 78 33 Z" fill="#8AD4FF" stroke="#6AC4F8" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M78 30 C86 22 98 21 99 27 C100 33 89 36 78 33 Z" fill="#8AD4FF" stroke="#6AC4F8" stroke-width="2" stroke-linejoin="round"/>
+      <circle cx="78" cy="32" r="5" fill="#5BB8F5"/>
+    </g>
   </symbol>
 
   <!-- 2. 라벤더 두건 토끼 (장난꾸러기) -->
   <symbol id="ch-bunny-lav" viewBox="0 0 200 200">
+    <path d="M152 60 C168 42 184 36 187 48 C190 64 168 76 153 82 Z" fill="#4B4658"/>
+    <path d="M40 118 C37 70 64 34 100 34 C136 34 163 70 160 118 C148 129 126 135 100 135 C74 135 52 129 40 118 Z" fill="#4B4658"/>
+    <path d="M40 118 C52 129 74 135 100 135 C126 135 148 129 160 118 C158 130 134 140 100 140 C66 140 42 130 40 118 Z" fill="#3B3647"/>
     <g fill="url(#furLav)" stroke="#C9B3EF" stroke-width="5" paint-order="stroke">
-      <path d="M80 78 C64 44 58 12 74 9 C89 6 94 42 94 78 Z"/>
-      <path d="M122 78 C138 44 144 12 128 9 C113 6 108 42 108 78 Z"/>
+      <path d="M84 88 C70 52 62 16 76 11 C90 6 96 48 96 88 Z"/>
+      <path d="M118 88 C132 52 140 16 126 11 C112 6 106 48 106 88 Z"/>
     </g>
-    <path d="M80 70 C70 44 66 22 75 21 C84 20 87 44 87 70 Z" fill="#F8F1FF"/>
-    <path d="M122 70 C132 44 136 22 127 21 C118 20 115 44 115 70 Z" fill="#F8F1FF"/>
-    <path d="M150 62 C170 44 187 40 189 53 C191 68 167 78 151 82 Z" fill="#4B4658"/>
-    <path d="M40 116 C37 68 64 34 100 34 C136 34 163 68 160 116 C148 127 126 133 100 133 C74 133 52 127 40 116 Z" fill="#4B4658"/>
-    <path d="M40 116 C52 127 74 133 100 133 C126 133 148 127 160 116 C158 128 134 138 100 138 C66 138 42 128 40 116 Z" fill="#3B3647"/>
+    <path d="M83 80 C74 52 69 26 77 24 C85 22 89 50 89 80 Z" fill="#FBF5FF"/>
+    <path d="M119 80 C128 52 133 26 125 24 C117 22 113 50 113 80 Z" fill="#FBF5FF"/>
+    <ellipse cx="89" cy="80" rx="11" ry="7" fill="#4B4658" opacity=".55"/>
+    <ellipse cx="113" cy="80" rx="11" ry="7" fill="#4B4658" opacity=".55"/>
     <path d="M100 84 C126 84 144 100 144 124 C144 148 124 162 100 162 C76 162 56 148 56 124 C56 100 74 84 100 84 Z" fill="url(#furLav)" stroke="#C9B3EF" stroke-width="5"/>
     <ellipse cx="62" cy="138" rx="11" ry="7" fill="#FFB6C8" opacity=".65"/>
     <ellipse cx="138" cy="138" rx="11" ry="7" fill="#FFB6C8" opacity=".65"/>
@@ -77,19 +111,21 @@
     <path d="M96 134 Q103 141 110 132" fill="none" stroke="#332E3D" stroke-width="2.8" stroke-linecap="round"/>
     <path d="M86 108 Q92 104 97 107" fill="none" stroke="#8E7BAF" stroke-width="2.2" stroke-linecap="round"/>
     <path d="M114 107 Q120 104 124 108" fill="none" stroke="#8E7BAF" stroke-width="2.2" stroke-linecap="round"/>
-    <path d="M131 66 C137 58 147 62 146 69 C145 76 136 76 131 71 Z" fill="#FFB6C8"/>
+    <path d="M133 68 C139 60 149 64 148 71 C147 78 138 78 133 73 Z" fill="#FFB6C8"/>
   </symbol>
 
   <!-- 3. 핑크 두건 토끼 (꽃 장식) -->
   <symbol id="ch-bunny-pink" viewBox="0 0 200 200">
+    <path d="M42 120 C40 76 66 44 100 44 C134 44 160 76 158 120 C146 132 126 138 100 138 C74 138 54 132 42 120 Z" fill="#FFC2D6"/>
+    <path d="M42 120 C54 132 74 138 100 138 C126 138 146 132 158 120 C156 133 132 144 100 144 C68 144 44 133 42 120 Z" fill="#FFAFC9"/>
     <g fill="url(#furPink)" stroke="#F3CBD9" stroke-width="5" paint-order="stroke">
-      <path d="M82 84 C66 48 60 14 76 11 C92 8 96 46 96 84 Z"/>
-      <path d="M120 84 C136 48 142 14 126 11 C110 8 106 46 106 84 Z"/>
+      <path d="M84 96 C70 58 62 20 76 15 C90 10 96 54 96 96 Z"/>
+      <path d="M118 96 C132 58 140 20 126 15 C112 10 106 54 106 96 Z"/>
     </g>
-    <path d="M82 76 C72 48 68 24 77 23 C86 22 89 48 89 76 Z" fill="#FFDCE7"/>
-    <path d="M120 76 C130 48 134 24 125 23 C116 22 113 48 113 76 Z" fill="#FFDCE7"/>
-    <path d="M42 118 C40 74 66 44 100 44 C134 44 160 74 158 118 C146 130 126 136 100 136 C74 136 54 130 42 118 Z" fill="#FFC2D6"/>
-    <path d="M42 118 C54 130 74 136 100 136 C126 136 146 130 158 118 C156 131 132 142 100 142 C68 142 44 131 42 118 Z" fill="#FFAFC9"/>
+    <path d="M83 88 C74 58 69 30 77 28 C85 26 89 56 89 88 Z" fill="#FFDCE7"/>
+    <path d="M119 88 C128 58 133 30 125 28 C117 26 113 56 113 88 Z" fill="#FFDCE7"/>
+    <ellipse cx="89" cy="88" rx="11" ry="7" fill="#FFAFC9" opacity=".5"/>
+    <ellipse cx="113" cy="88" rx="11" ry="7" fill="#FFAFC9" opacity=".5"/>
     <path d="M100 96 C126 96 143 111 143 133 C143 156 123 170 100 170 C77 170 57 156 57 133 C57 111 74 96 100 96 Z" fill="url(#furPink)" stroke="#F3CBD9" stroke-width="5"/>
     <ellipse cx="64" cy="146" rx="11" ry="7" fill="#FFB6C8" opacity=".7"/>
     <ellipse cx="136" cy="146" rx="11" ry="7" fill="#FFB6C8" opacity=".7"/>
@@ -97,7 +133,7 @@
     <ellipse cx="114" cy="130" rx="6" ry="8" fill="#4A3B44"/>
     <circle cx="84" cy="126.5" r="2.1" fill="#fff"/><circle cx="112" cy="126.5" r="2.1" fill="#fff"/>
     <path d="M94 146 Q100 152 106 146" fill="none" stroke="#4A3B44" stroke-width="2.8" stroke-linecap="round"/>
-    <g transform="translate(146 74)">
+    <g transform="translate(146 76)">
       <g fill="#FFFFFF" stroke="#FFC2D6" stroke-width="5" stroke-linejoin="round">
         <ellipse cx="0" cy="-13" rx="8" ry="10"/><ellipse cx="13" cy="0" rx="10" ry="8"/>
         <ellipse cx="0" cy="13" rx="8" ry="10"/><ellipse cx="-13" cy="0" rx="10" ry="8"/>
@@ -108,11 +144,11 @@
 
   <!-- 4. 노랑 베레모 푸딩 강아지 -->
   <symbol id="ch-dog-beret" viewBox="0 0 200 200">
-    <g fill="url(#furButter)" stroke="#EBD9AE" stroke-width="6" paint-order="stroke">
-      <ellipse cx="52" cy="118" rx="26" ry="34" transform="rotate(-12 52 118)"/>
-      <ellipse cx="148" cy="118" rx="26" ry="34" transform="rotate(12 148 118)"/>
+    <g fill="url(#furButter)" stroke="#E7D3A6" stroke-width="6" stroke-linejoin="round" paint-order="stroke">
+      <path d="M64 92 C42 92 24 110 24 130 C24 148 40 158 56 150 C70 143 72 116 70 96 Z"/>
+      <path d="M136 92 C158 92 176 110 176 130 C176 148 160 158 144 150 C130 143 128 116 130 96 Z"/>
     </g>
-    <g fill="#EBE0C2">
+    <g fill="#EBDFC0">
       <circle cx="100" cy="118" r="44"/><circle cx="68" cy="128" r="26"/><circle cx="132" cy="128" r="26"/>
       <circle cx="76" cy="90" r="23"/><circle cx="124" cy="90" r="23"/>
     </g>
@@ -120,17 +156,20 @@
       <circle cx="100" cy="118" r="41"/><circle cx="68" cy="128" r="23"/><circle cx="132" cy="128" r="23"/>
       <circle cx="76" cy="90" r="20"/><circle cx="124" cy="90" r="20"/>
     </g>
-    <path d="M60 82 C58 52 78 32 102 32 C128 32 146 52 144 80 C142 90 120 96 100 96 C80 96 62 92 60 82 Z" fill="#FFD25E"/>
-    <path d="M60 82 C62 92 80 96 100 96 C120 96 142 90 144 80 C146 92 122 102 100 102 C78 102 56 92 60 82 Z" fill="#F5BF3E"/>
-    <path d="M112 33 C114 24 120 20 126 22 C124 28 120 32 116 35 Z" fill="#8FCB6B"/>
-    <ellipse cx="66" cy="128" rx="11" ry="7" fill="#FFB6C8" opacity=".55"/>
-    <ellipse cx="134" cy="128" rx="11" ry="7" fill="#FFB6C8" opacity=".55"/>
-    <ellipse cx="85" cy="116" rx="5.4" ry="7.4" fill="#5A4A34"/>
-    <ellipse cx="115" cy="116" rx="5.4" ry="7.4" fill="#5A4A34"/>
-    <circle cx="83" cy="112.6" r="1.9" fill="#fff"/><circle cx="113" cy="112.6" r="1.9" fill="#fff"/>
-    <ellipse cx="100" cy="126" rx="4" ry="3" fill="#E8A05C"/>
-    <path d="M92 132 Q100 138 108 132" fill="none" stroke="#5A4A34" stroke-width="2.8" stroke-linecap="round"/>
-    <path d="M96 137 Q100 149 104 137 Z" fill="#FF9FB6"/>
+    <g>
+      <ellipse cx="96" cy="80" rx="54" ry="30" fill="#FFE08A"/>
+      <path d="M44 84 C52 100 78 106 100 106 C124 106 148 98 150 82 C152 96 128 112 100 112 C72 112 44 98 44 84 Z" fill="#F2C55F"/>
+      <path d="M118 52 C120 42 127 38 133 41 C130 47 126 51 121 54 Z" fill="#9AD37A"/>
+      <circle cx="133" cy="41" r="4.5" fill="#B7E39B"/>
+    </g>
+    <ellipse cx="64" cy="130" rx="11" ry="7" fill="#FFB6C8" opacity=".6"/>
+    <ellipse cx="136" cy="130" rx="11" ry="7" fill="#FFB6C8" opacity=".6"/>
+    <ellipse cx="85" cy="118" rx="5.8" ry="7.8" fill="#5A4A34"/>
+    <ellipse cx="115" cy="118" rx="5.8" ry="7.8" fill="#5A4A34"/>
+    <circle cx="82.8" cy="114.6" r="2.1" fill="#fff"/><circle cx="112.8" cy="114.6" r="2.1" fill="#fff"/>
+    <ellipse cx="100" cy="127" rx="4.2" ry="3.2" fill="#E8A05C"/>
+    <path d="M92 133 Q100 139 108 133" fill="none" stroke="#5A4A34" stroke-width="2.9" stroke-linecap="round"/>
+    <path d="M96 138 Q100 150 104 138 Z" fill="#FF9FB6"/>
   </symbol>
 
   <!-- 장식: 구름 · 별 · 발바닥 -->
@@ -175,7 +214,8 @@
 </div>
 <h3>로고 배지 / 장식</h3>
 <div class="row">
-  <div class="badge"><svg><use href="#ch-dog"/></svg></div>
+  <div class="badge"><svg><use href="#ch-dog-badge"/></svg></div>
+  <div class="badge b2"><svg><use href="#ch-dog-badge"/></svg></div>
   <div class="box"><svg class="ch mid"><use href="#ch-cloud"/></svg></div>
   <div class="box"><svg class="ch sm"><use href="#ch-star"/></svg></div>
   <div class="box"><svg class="ch sm"><use href="#ch-paw"/></svg></div>
