@@ -960,7 +960,9 @@
   var yearCursor = null;
   var selectedDay = '';
   var MONTH_BACK = 24;
+  var MONTH_FORWARD = 24;
   var YEAR_BACK = 5;
+  var YEAR_FORWARD = 5;
 
   function renderWeek() {
     renderWeekGrid();
@@ -1068,7 +1070,7 @@
 
     var behind = (today.getFullYear() - y) * 12 + (today.getMonth() - m);
     $('monthPrev').disabled = behind >= MONTH_BACK;
-    $('monthNext').disabled = behind <= 0;
+    $('monthNext').disabled = behind <= -MONTH_FORWARD;
 
     // 이 달을 열면 오늘(또는 그달 마지막으로 학습한 날)을 먼저 보여 줘요.
     if (!selectedDay || selectedDay.slice(0, 7) !== prefix) {
@@ -1224,7 +1226,7 @@
     var y = yearCursor;
 
     $('yearTitle').textContent = y + '년';
-    $('yearNext').disabled = y >= today.getFullYear();
+    $('yearNext').disabled = y >= today.getFullYear() + YEAR_FORWARD;
     $('yearPrev').disabled = y <= today.getFullYear() - YEAR_BACK;
 
     var box = $('yearList');
