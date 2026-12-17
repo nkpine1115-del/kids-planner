@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>캡처용</title>
+<style>
+  html,body{margin:0;padding:0;background:#eef7ff}
+  iframe{display:block;width:430px;height:2600px;border:0}
+</style></head>
+<body>
+<iframe id="app" src="index.html?f=kpl_test_cinnamo_1217"></iframe>
+<script>
+  try {
+    var v = new URLSearchParams(location.search).get('v') || '1';
+    document.getElementById('app').src = 'index.html?f=kpl_test_cinnamo_1217&v=' + encodeURIComponent(v);
+  } catch (e) {}
+</script>
+</body></html>
