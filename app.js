@@ -625,7 +625,7 @@
 
   function burst(x, y, count) {
     var layer = $('fxLayer');
-    var icons = ['⭐', '✨', '🌟', '💫'];
+    var icons = ['⭐', '✨', '☁️', '🐾', '💙'];
     var n = count || 9;
     for (var i = 0; i < n; i++) {
       var s = document.createElement('span');
@@ -646,7 +646,7 @@
 
   function confetti(count) {
     var layer = $('fxLayer');
-    var colors = ['#FFCB37', '#59D3B0', '#55BEFF', '#FF8FB1', '#A98BFF', '#FF9F5A'];
+    var colors = ['#5BB8F5', '#8AD4FF', '#FFB6C8', '#C9B3EF', '#FFD98A', '#FFFFFF'];
     var n = count || 32;
     for (var i = 0; i < n; i++) {
       var c = document.createElement('span');
@@ -749,8 +749,8 @@
 
   /* ---------------- render: today ---------------- */
   function cheerFor(pct) {
-    if (pct >= 100) return '오늘 미션 모두 완료! 정말 멋져요 🎉 (+2⭐ 보너스)';
-    if (pct >= 50) return '거의 다 왔어요! 조금만 더 힘내요 💪';
+    if (pct >= 100) return '오늘 미션 모두 완료! 구름 강아지가 꼬리를 흔들어요 🎉 (+2⭐ 보너스)';
+    if (pct >= 50) return '거의 다 왔어요! 조금만 더 힘내요 ☁️';
     if (pct > 0) return '하나씩 하고 있어요. 잘하고 있어요!';
     return '첫 미션을 골라 볼까요?';
   }
@@ -777,6 +777,10 @@
     var msg = cheerFor(pct);
     cheer.textContent = msg;
     cheer.classList.toggle('is-full', pct >= 100);
+
+    // 응원하는 구름 강아지 표정: 시작 전 / 하던 중 / 모두 완료
+    var buddyEl = $('todayBuddy');
+    if (buddyEl) buddyEl.setAttribute('data-mood', pct >= 100 ? 'full' : (pct > 0 ? 'half' : 'idle'));
 
     var list = $('missionList');
     list.textContent = '';
@@ -1281,7 +1285,7 @@
 
       var sticker = document.createElement('span');
       sticker.className = 'd-sticker';
-      sticker.textContent = perfect ? '⭐' : (done > 0 ? '🌱' : (future ? '·' : '☁️'));
+      sticker.dataset.state = perfect ? 'done' : (done > 0 ? 'part' : (future ? 'future' : 'empty'));
 
       var count = document.createElement('span');
       count.className = 'd-count';
@@ -1391,7 +1395,7 @@
 
       var sticker = document.createElement('span');
       sticker.className = 'cal-sticker';
-      sticker.textContent = s.perfect ? '⭐' : (s.done > 0 ? '🌱' : '');
+      sticker.dataset.state = s.perfect ? 'done' : (s.done > 0 ? 'part' : 'empty');
 
       var st = document.createElement('span');
       st.className = 'cal-stars';

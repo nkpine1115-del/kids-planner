@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#FFF9EE">
+<meta name="theme-color" content="#EEF7FF">
 <title>반짝 학습 플래너 · 우리 아이 셀프 관리</title>
 <meta name="description" content="7~8세 아이를 위한 학습·생활습관 미션, 주간 스티커판, 집중 타이머, 별을 용돈으로 바꿔 쓰는 용돈 지갑이 한 페이지에 담긴 학습 플래너입니다.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -11,16 +11,168 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=13">
+<link rel="stylesheet" href="styles.css?v=14">
 </head>
 <body>
+
+<!-- 구름 강아지 친구들 — 직접 그린 오리지널 SVG (외부 이미지 없음) -->
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+  <linearGradient id="furDog" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E8F6FF"/>
+  </linearGradient>
+  <linearGradient id="furLav" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#F3EBFF"/><stop offset="1" stop-color="#DCC9FA"/>
+  </linearGradient>
+  <linearGradient id="furPink" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFF0F5"/>
+  </linearGradient>
+  <linearGradient id="furButter" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#FFFCF2"/><stop offset="1" stop-color="#FFEEC6"/>
+  </linearGradient>
+
+  <!-- 1. 하얀 구름 강아지 (몸통 + 얼굴 부품) -->
+  <symbol id="ch-dog-body" viewBox="0 0 200 190">
+    <g fill="url(#furDog)" stroke="#D5E9FA" stroke-width="6" stroke-linejoin="round" paint-order="stroke">
+      <path d="M84 60 C72 42 48 22 28 28 C10 33 8 52 24 64 C40 76 66 82 82 80 Z"/>
+      <path d="M116 60 C128 42 152 22 172 28 C190 33 192 52 176 64 C160 76 134 82 118 80 Z"/>
+    </g>
+    <g fill="#D5E9FA">
+      <circle cx="100" cy="104" r="45"/><circle cx="64" cy="112" r="28"/><circle cx="136" cy="112" r="28"/>
+      <circle cx="76" cy="76" r="25"/><circle cx="124" cy="76" r="25"/><circle cx="100" cy="66" r="28"/>
+    </g>
+    <g fill="url(#furDog)">
+      <circle cx="100" cy="104" r="42"/><circle cx="64" cy="112" r="25"/><circle cx="136" cy="112" r="25"/>
+      <circle cx="76" cy="76" r="22"/><circle cx="124" cy="76" r="22"/><circle cx="100" cy="66" r="25"/>
+    </g>
+    <ellipse cx="62" cy="113" rx="11" ry="7" fill="#FFB6C8" opacity=".6"/>
+    <ellipse cx="138" cy="113" rx="11" ry="7" fill="#FFB6C8" opacity=".6"/>
+    <ellipse cx="100" cy="110" rx="3.6" ry="2.6" fill="#6FC4F2"/>
+    <g>
+      <path d="M128 48 C117 36 102 34 100 43 C98 52 113 57 128 52 Z" fill="#8AD4FF" stroke="#6AC4F8" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M128 48 C139 36 154 34 156 43 C158 52 143 57 128 52 Z" fill="#8AD4FF" stroke="#6AC4F8" stroke-width="2.4" stroke-linejoin="round"/>
+      <circle cx="128" cy="51" r="6.6" fill="#5BB8F5"/>
+      <circle cx="125.6" cy="48.6" r="2.2" fill="#BFE8FF"/>
+    </g>
+  </symbol>
+  <symbol id="ch-dog" viewBox="0 0 200 190">
+    <use href="#ch-dog-body"/>
+    <ellipse cx="85" cy="101" rx="5.4" ry="7.4" fill="#3D4B66"/>
+    <ellipse cx="115" cy="101" rx="5.4" ry="7.4" fill="#3D4B66"/>
+    <circle cx="83" cy="97.6" r="1.9" fill="#fff"/><circle cx="113" cy="97.6" r="1.9" fill="#fff"/>
+    <path d="M93 115 Q100 122 107 115" fill="none" stroke="#3D4B66" stroke-width="2.8" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- 2. 라벤더 두건 토끼 (장난꾸러기) -->
+  <symbol id="ch-bunny-lav" viewBox="0 0 200 200">
+    <g fill="url(#furLav)" stroke="#C9B3EF" stroke-width="5" paint-order="stroke">
+      <path d="M80 78 C64 44 58 12 74 9 C89 6 94 42 94 78 Z"/>
+      <path d="M122 78 C138 44 144 12 128 9 C113 6 108 42 108 78 Z"/>
+    </g>
+    <path d="M80 70 C70 44 66 22 75 21 C84 20 87 44 87 70 Z" fill="#F8F1FF"/>
+    <path d="M122 70 C132 44 136 22 127 21 C118 20 115 44 115 70 Z" fill="#F8F1FF"/>
+    <path d="M150 62 C170 44 187 40 189 53 C191 68 167 78 151 82 Z" fill="#4B4658"/>
+    <path d="M40 116 C37 68 64 34 100 34 C136 34 163 68 160 116 C148 127 126 133 100 133 C74 133 52 127 40 116 Z" fill="#4B4658"/>
+    <path d="M40 116 C52 127 74 133 100 133 C126 133 148 127 160 116 C158 128 134 138 100 138 C66 138 42 128 40 116 Z" fill="#3B3647"/>
+    <path d="M100 84 C126 84 144 100 144 124 C144 148 124 162 100 162 C76 162 56 148 56 124 C56 100 74 84 100 84 Z" fill="url(#furLav)" stroke="#C9B3EF" stroke-width="5"/>
+    <ellipse cx="62" cy="138" rx="11" ry="7" fill="#FFB6C8" opacity=".65"/>
+    <ellipse cx="138" cy="138" rx="11" ry="7" fill="#FFB6C8" opacity=".65"/>
+    <ellipse cx="86" cy="120" rx="6" ry="8" fill="#332E3D"/>
+    <ellipse cx="114" cy="120" rx="6" ry="8" fill="#332E3D"/>
+    <circle cx="84" cy="116.5" r="2.1" fill="#fff"/><circle cx="112" cy="116.5" r="2.1" fill="#fff"/>
+    <path d="M96 134 Q103 141 110 132" fill="none" stroke="#332E3D" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M86 108 Q92 104 97 107" fill="none" stroke="#8E7BAF" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M114 107 Q120 104 124 108" fill="none" stroke="#8E7BAF" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M131 66 C137 58 147 62 146 69 C145 76 136 76 131 71 Z" fill="#FFB6C8"/>
+  </symbol>
+
+  <!-- 3. 핑크 두건 토끼 (꽃 장식) -->
+  <symbol id="ch-bunny-pink" viewBox="0 0 200 200">
+    <g fill="url(#furPink)" stroke="#F3CBD9" stroke-width="5" paint-order="stroke">
+      <path d="M82 84 C66 48 60 14 76 11 C92 8 96 46 96 84 Z"/>
+      <path d="M120 84 C136 48 142 14 126 11 C110 8 106 46 106 84 Z"/>
+    </g>
+    <path d="M82 76 C72 48 68 24 77 23 C86 22 89 48 89 76 Z" fill="#FFDCE7"/>
+    <path d="M120 76 C130 48 134 24 125 23 C116 22 113 48 113 76 Z" fill="#FFDCE7"/>
+    <path d="M42 118 C40 74 66 44 100 44 C134 44 160 74 158 118 C146 130 126 136 100 136 C74 136 54 130 42 118 Z" fill="#FFC2D6"/>
+    <path d="M42 118 C54 130 74 136 100 136 C126 136 146 130 158 118 C156 131 132 142 100 142 C68 142 44 131 42 118 Z" fill="#FFAFC9"/>
+    <path d="M100 96 C126 96 143 111 143 133 C143 156 123 170 100 170 C77 170 57 156 57 133 C57 111 74 96 100 96 Z" fill="url(#furPink)" stroke="#F3CBD9" stroke-width="5"/>
+    <ellipse cx="64" cy="146" rx="11" ry="7" fill="#FFB6C8" opacity=".7"/>
+    <ellipse cx="136" cy="146" rx="11" ry="7" fill="#FFB6C8" opacity=".7"/>
+    <ellipse cx="86" cy="130" rx="6" ry="8" fill="#4A3B44"/>
+    <ellipse cx="114" cy="130" rx="6" ry="8" fill="#4A3B44"/>
+    <circle cx="84" cy="126.5" r="2.1" fill="#fff"/><circle cx="112" cy="126.5" r="2.1" fill="#fff"/>
+    <path d="M94 146 Q100 152 106 146" fill="none" stroke="#4A3B44" stroke-width="2.8" stroke-linecap="round"/>
+    <g transform="translate(146 74)">
+      <g fill="#FFFFFF" stroke="#FFC2D6" stroke-width="5" stroke-linejoin="round">
+        <ellipse cx="0" cy="-13" rx="8" ry="10"/><ellipse cx="13" cy="0" rx="10" ry="8"/>
+        <ellipse cx="0" cy="13" rx="8" ry="10"/><ellipse cx="-13" cy="0" rx="10" ry="8"/>
+      </g>
+      <circle cx="0" cy="0" r="7" fill="#FFD98A"/>
+    </g>
+  </symbol>
+
+  <!-- 4. 노랑 베레모 푸딩 강아지 -->
+  <symbol id="ch-dog-beret" viewBox="0 0 200 200">
+    <g fill="url(#furButter)" stroke="#EBD9AE" stroke-width="6" paint-order="stroke">
+      <ellipse cx="52" cy="118" rx="26" ry="34" transform="rotate(-12 52 118)"/>
+      <ellipse cx="148" cy="118" rx="26" ry="34" transform="rotate(12 148 118)"/>
+    </g>
+    <g fill="#EBE0C2">
+      <circle cx="100" cy="118" r="44"/><circle cx="68" cy="128" r="26"/><circle cx="132" cy="128" r="26"/>
+      <circle cx="76" cy="90" r="23"/><circle cx="124" cy="90" r="23"/>
+    </g>
+    <g fill="url(#furButter)">
+      <circle cx="100" cy="118" r="41"/><circle cx="68" cy="128" r="23"/><circle cx="132" cy="128" r="23"/>
+      <circle cx="76" cy="90" r="20"/><circle cx="124" cy="90" r="20"/>
+    </g>
+    <path d="M60 82 C58 52 78 32 102 32 C128 32 146 52 144 80 C142 90 120 96 100 96 C80 96 62 92 60 82 Z" fill="#FFD25E"/>
+    <path d="M60 82 C62 92 80 96 100 96 C120 96 142 90 144 80 C146 92 122 102 100 102 C78 102 56 92 60 82 Z" fill="#F5BF3E"/>
+    <path d="M112 33 C114 24 120 20 126 22 C124 28 120 32 116 35 Z" fill="#8FCB6B"/>
+    <ellipse cx="66" cy="128" rx="11" ry="7" fill="#FFB6C8" opacity=".55"/>
+    <ellipse cx="134" cy="128" rx="11" ry="7" fill="#FFB6C8" opacity=".55"/>
+    <ellipse cx="85" cy="116" rx="5.4" ry="7.4" fill="#5A4A34"/>
+    <ellipse cx="115" cy="116" rx="5.4" ry="7.4" fill="#5A4A34"/>
+    <circle cx="83" cy="112.6" r="1.9" fill="#fff"/><circle cx="113" cy="112.6" r="1.9" fill="#fff"/>
+    <ellipse cx="100" cy="126" rx="4" ry="3" fill="#E8A05C"/>
+    <path d="M92 132 Q100 138 108 132" fill="none" stroke="#5A4A34" stroke-width="2.8" stroke-linecap="round"/>
+    <path d="M96 137 Q100 149 104 137 Z" fill="#FF9FB6"/>
+  </symbol>
+
+  <!-- 장식: 구름 · 별 · 발바닥 -->
+  <symbol id="ch-cloud" viewBox="0 0 200 120">
+    <g fill="#FFFFFF" stroke="#DCEBFB" stroke-width="4" paint-order="stroke">
+      <circle cx="66" cy="76" r="30"/><circle cx="100" cy="60" r="34"/><circle cx="136" cy="78" r="27"/>
+      <circle cx="46" cy="88" r="20"/><circle cx="154" cy="90" r="18"/>
+    </g>
+  </symbol>
+  <symbol id="ch-star" viewBox="0 0 100 100">
+    <path d="M50 6 C56 34 66 44 94 50 C66 56 56 66 50 94 C44 66 34 56 6 50 C34 44 44 34 50 6 Z" fill="#FFD98A"/>
+  </symbol>
+  <symbol id="ch-paw" viewBox="0 0 100 100">
+    <g fill="#9AD6FA">
+      <ellipse cx="50" cy="66" rx="20" ry="17"/>
+      <ellipse cx="26" cy="42" rx="9" ry="12"/><ellipse cx="43" cy="32" rx="9" ry="12"/>
+      <ellipse cx="61" cy="32" rx="9" ry="12"/><ellipse cx="77" cy="44" rx="9" ry="12"/>
+    </g>
+  </symbol>
+</defs></svg>
+
 <div class="sky-glow" aria-hidden="true"></div>
+<div class="cloud-deco" aria-hidden="true">
+  <svg class="cd cd-1" viewBox="0 0 200 120"><use href="#ch-cloud"/></svg>
+  <svg class="cd cd-2" viewBox="0 0 200 120"><use href="#ch-cloud"/></svg>
+  <svg class="cd cd-3" viewBox="0 0 200 120"><use href="#ch-cloud"/></svg>
+  <svg class="cd cd-4" viewBox="0 0 200 120"><use href="#ch-cloud"/></svg>
+  <svg class="deco-star ds-1" viewBox="0 0 100 100"><use href="#ch-star"/></svg>
+  <svg class="deco-star ds-2" viewBox="0 0 100 100"><use href="#ch-star"/></svg>
+  <svg class="deco-star ds-3" viewBox="0 0 100 100"><use href="#ch-star"/></svg>
+</div>
 
 <div class="app">
 
   <header class="topbar">
     <div class="brand">
-      <span class="logo" aria-hidden="true">🌟</span>
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 200 190"><use href="#ch-dog"/></svg></span>
       <div class="brand-text">
         <h1>반짝 학습 플래너</h1>
         <p id="todayDate" class="brand-sub">오늘도 반짝반짝!</p>
@@ -80,7 +232,35 @@
           <span class="muted" id="todaySummary">0 / 5 완료</span>
           <span class="streak-mini" id="streakMini">🔥 0일 연속</span>
         </div>
-        <p class="cheer" id="todayCheer">첫 미션을 골라 볼까요?</p>
+        <div class="buddy-row">
+          <svg class="buddy today-buddy" id="todayBuddy" viewBox="0 0 200 190" data-mood="idle" role="img" aria-label="구름 강아지 친구가 응원해요">
+            <use href="#ch-dog-body"/>
+            <g class="m-eyes-open">
+              <ellipse cx="85" cy="101" rx="5.4" ry="7.4" fill="#3D4B66"/>
+              <ellipse cx="115" cy="101" rx="5.4" ry="7.4" fill="#3D4B66"/>
+              <circle cx="83" cy="97.6" r="1.9" fill="#fff"/><circle cx="113" cy="97.6" r="1.9" fill="#fff"/>
+            </g>
+            <g class="m-eyes-happy">
+              <path d="M77 103 Q85 94 93 103" fill="none" stroke="#3D4B66" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M107 103 Q115 94 123 103" fill="none" stroke="#3D4B66" stroke-width="3.2" stroke-linecap="round"/>
+            </g>
+            <g class="m-mouth-idle">
+              <path d="M93 115 Q100 122 107 115" fill="none" stroke="#3D4B66" stroke-width="2.8" stroke-linecap="round"/>
+            </g>
+            <g class="m-mouth-smile">
+              <path d="M90 113 Q100 125 110 113" fill="none" stroke="#3D4B66" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <g class="m-mouth-open">
+              <path d="M90 112 Q100 128 110 112 Q100 118 90 112 Z" fill="#FF9FB6"/>
+              <path d="M90 112 Q100 118 110 112" fill="none" stroke="#3D4B66" stroke-width="2.6" stroke-linecap="round"/>
+            </g>
+            <g class="m-spark">
+              <path d="M40 52 C42 62 45 65 55 67 C45 69 42 72 40 82 C38 72 35 69 25 67 C35 65 38 62 40 52 Z" fill="#FFD98A"/>
+              <path d="M162 96 C163.5 103 165 105 172 106.5 C165 108 163.5 110 162 117 C160.5 110 159 108 152 106.5 C159 105 160.5 103 162 96 Z" fill="#8AD4FF"/>
+            </g>
+          </svg>
+          <p class="cheer" id="todayCheer">첫 미션을 골라 볼까요?</p>
+        </div>
       </div>
 
       <div class="section-head">
@@ -91,7 +271,7 @@
       <p class="empty" id="missionEmpty" hidden>아직 미션이 없어요. <b>부모님</b> 탭에서 미션을 추가해 주세요.</p>
 
       <div class="section-head">
-        <h3>🎯 프로젝트 목표</h3>
+        <h3><svg class="head-buddy" viewBox="0 0 200 200" aria-hidden="true"><use href="#ch-bunny-lav"/></svg>프로젝트 목표</h3>
         <span class="hint">책 한 권처럼 여러 날 걸리는 목표</span>
       </div>
       <div class="project-list" id="projectList"></div>
@@ -100,6 +280,13 @@
 
     <!-- 주간 · 월간 · 연간 기록 -->
     <section class="view" id="view-week" role="tabpanel" aria-label="활동 기록과 통계" hidden>
+      <div class="buddy-banner">
+        <svg class="buddy banner-buddy" viewBox="0 0 200 200" aria-hidden="true"><use href="#ch-bunny-pink"/></svg>
+        <div class="banner-text">
+          <p class="banner-say">이번 주도 반짝반짝!</p>
+          <p class="muted small">모두 해낸 날에는 파란 별 스티커가 붙어요.</p>
+        </div>
+      </div>
       <div class="seg" id="periodSeg" role="tablist" aria-label="기간 보기">
         <button class="seg-btn is-active" type="button" data-period="week" role="tab" aria-selected="true">주간</button>
         <button class="seg-btn" type="button" data-period="month" role="tab" aria-selected="false">월간</button>
@@ -236,6 +423,10 @@
     <!-- 집중 타이머 -->
     <section class="view" id="view-timer" role="tabpanel" aria-label="집중 타이머" hidden>
       <div class="card timer-card">
+        <div class="timer-head">
+          <p class="timer-say">라벤더 토끼도 같이 집중할래요</p>
+          <svg class="buddy timer-buddy" viewBox="0 0 200 200" aria-hidden="true"><use href="#ch-bunny-lav"/></svg>
+        </div>
         <div class="timer-labels" id="timerLabels" role="group" aria-label="무엇을 할까요?"></div>
         <div class="timer-dial">
           <svg class="timer-ring" viewBox="0 0 240 240" aria-hidden="true">
@@ -268,6 +459,7 @@
           <p class="wallet-won"><b id="walletWon">0</b><span>원</span></p>
           <p class="wallet-stars"><span aria-hidden="true">⭐</span> 모은 별 <b id="walletStars">0</b>개</p>
         </div>
+        <svg class="buddy wallet-buddy" viewBox="0 0 200 200" aria-hidden="true"><use href="#ch-dog-beret"/></svg>
         <div class="wallet-rate" id="walletRate">별 1개 = 50원</div>
       </div>
 
@@ -308,6 +500,7 @@
     <section class="view" id="view-parent" role="tabpanel" aria-label="부모님 관리" hidden>
 
       <div class="card lock-card" id="lockCard">
+        <svg class="buddy lock-buddy" viewBox="0 0 200 190" aria-hidden="true"><use href="#ch-dog"/></svg>
         <p class="lock-emoji" aria-hidden="true">🔒</p>
         <h2>부모님 관리 모드</h2>
         <p class="muted">미션·소원 보상 관리와 별 조정을 할 수 있어요.<br>기본 PIN은 <b>0000</b> 입니다.</p>
@@ -498,6 +691,6 @@
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
