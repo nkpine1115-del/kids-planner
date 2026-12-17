@@ -94,6 +94,18 @@
 
   var state;
 
+  // 같은 날 여러 번 한 기록은 done[미션id] = 횟수 로 저장해요. (예전 기록의 1 도 그대로 읽습니다)
+  function sanitizeDone(done) {
+    var o = {};
+    if (!done || typeof done !== 'object') return o;
+    Object.keys(done).forEach(function (id) {
+      var n = parseInt(done[id], 10);
+      if (!(n > 0)) n = done[id] ? 1 : 0;
+      if (n > 0) o[id] = clamp(n, 1, 99);
+    });
+    return o;
+  }
+
   function normalize(raw) {
     var st = raw && typeof raw === 'object' ? raw : {};
     var out = defaults();
@@ -142,7 +154,7 @@
         if (!d || typeof d !== 'object') return;
         out.days[k] = {
           total: clamp(parseInt(d.total, 10) || 0, 0, 99),
-          done: (d.done && typeof d.done === 'object') ? d.done : {},
+          done: sanitizeDone(d.done),
           perfect: !!d.perfect
         };
       });
@@ -170,7 +182,9 @@
         ref: typeof e.ref === 'string' ? e.ref : '',
         label: typeof e.label === 'string' ? e.label : '',
         won: Math.round(won),
-        rate: Math.round(rate)
+        rate: Math.round(rate),
+        // 같은 미션을 그날 몇 번째로 '더' 했는지 (0/없음 = 기본 1회)
+        extra: clamp(parseInt(e.extra, 10) || 0, 0, 99)
       };
     }) : [];
 
@@ -425,12 +439,56 @@
 
   /* ---------------- derived ---------------- */
   function missionCount() { return state.missions.length; }
+  // 그날 그 미션을 몇 번 했는지 (1 = 기본 완료, 2 이상 = 추가 학습)
+  function countOf(k, id) {
+    var rec = state.days[k];
+    if (!rec || !rec.done) return 0;
+    var n = parseInt(rec.done[id], 10);
+    return n > 0 ? n : 0;
+  }
   function doneCountOf(k) {
     var rec = state.days[k];
     if (!rec || !rec.done) return 0;
     var n = 0;
-    state.missions.forEach(function (m) { if (rec.done[m.id]) n++; });
+    state.missions.forEach(function (m) { if (countOf(k, m.id) > 0) n++; });
     return n;
+  }
+  // 학습으로 모은 별·용돈이 담긴 내역인지 (미션 기본·추가, 모두 완료 보너스)
+  function isStudyReason(r) {
+    return r === 'mission' || r === 'mission-extra' || r === 'perfect';
+  }
+  // 하루 요약 — 모은 별·용돈, 한 미션 수, 모두 완료 여부
+  function dayStats(k) {
+    var stars = 0, won = 0;
+    state.log.forEach(function (e) {
+      if (e.date !== k || !isStudyReason(e.reason)) return;
+      if (!(e.delta > 0)) return;
+      stars += e.delta;
+      won += Number(e.won) || 0;
+    });
+    return {
+      stars: stars,
+      won: Math.round(won),
+      done: doneCountOf(k),
+      total: totalOf(k),
+      perfect: isPerfect(k)
+    };
+  }
+  function daysInMonth(y, m) { return new Date(y, m + 1, 0).getDate(); }
+  // 한 달 요약 (그달 날짜별 요약도 함께)
+  function monthStats(y, m) {
+    var out = { stars: 0, won: 0, perfectDays: 0, studyDays: 0, days: {} };
+    var last = daysInMonth(y, m);
+    for (var d = 1; d <= last; d++) {
+      var k = keyOf(new Date(y, m, d));
+      var s = dayStats(k);
+      out.days[k] = s;
+      out.stars += s.stars;
+      out.won += s.won;
+      if (s.perfect) out.perfectDays++;
+      if (s.done > 0) out.studyDays++;
+    }
+    return out;
   }
   function totalOf(k) {
     var rec = state.days[k];
@@ -476,11 +534,12 @@
   }
   function wonText(n) { return fmtNum(n) + '원'; }
 
-  function addLog(delta, reason, date, ref, label, won, rate) {
+  function addLog(delta, reason, date, ref, label, won, rate, extra) {
     state.log.push({
       id: uid(), ts: Date.now(), date: date, delta: delta,
       reason: reason, ref: ref || '', label: label || '',
-      won: Math.round(Number(won) || 0), rate: Math.round(Number(rate) || 0)
+      won: Math.round(Number(won) || 0), rate: Math.round(Number(rate) || 0),
+      extra: clamp(parseInt(extra, 10) || 0, 0, 99)
     });
   }
 
@@ -684,9 +743,16 @@
 
     var list = $('missionList');
     list.textContent = '';
-    var rec = state.days[k];
+    var extraTotal = 0;
     state.missions.forEach(function (m) {
-      var isDone = !!(rec && rec.done && rec.done[m.id]);
+      var cnt = countOf(k, m.id);
+      var isDone = cnt > 0;
+      if (cnt > 1) extraTotal += cnt - 1;
+
+      var row = document.createElement('div');
+      row.className = 'mission-row';
+      row.dataset.id = m.id;
+
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'mission' + (isDone ? ' done' : '');
@@ -714,35 +780,85 @@
       btn.appendChild(label);
       btn.appendChild(stars);
       btn.appendChild(check);
-      list.appendChild(btn);
+      row.appendChild(btn);
+
+      // 한 번 완료한 미션은 그날 더 한 만큼 옆에 쌓아 둘 수 있어요.
+      var extra = document.createElement('div');
+      extra.className = 'mission-extra';
+      extra.hidden = !isDone;
+
+      var times = document.createElement('span');
+      times.className = 'm-times';
+      times.textContent = '오늘 ×' + cnt;
+
+      var addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'm-add';
+      addBtn.dataset.add = m.id;
+      addBtn.setAttribute('aria-label', m.label + ' 한 번 더 (+' + m.stars + '별)');
+      addBtn.appendChild(document.createTextNode('+1 더 했어요 '));
+      var addStars = document.createElement('b');
+      addStars.textContent = '+' + m.stars + '⭐';
+      addBtn.appendChild(addStars);
+
+      extra.appendChild(times);
+      extra.appendChild(addBtn);
+
+      if (cnt >= 2) {
+        var subBtn = document.createElement('button');
+        subBtn.type = 'button';
+        subBtn.className = 'm-sub';
+        subBtn.dataset.sub = m.id;
+        subBtn.textContent = '−1';
+        subBtn.setAttribute('aria-label', m.label + ' 추가 1회 취소');
+        extra.appendChild(subBtn);
+      }
+
+      row.appendChild(extra);
+      list.appendChild(row);
     });
+
+    $('todaySummary').textContent = done + ' / ' + total + ' 완료' +
+      (extraTotal > 0 ? ' · 추가 ' + extraTotal + '회' : '');
+    if (extraTotal > 0) {
+      $('todayCheer').textContent += ' 추가 학습 ' + extraTotal + '회까지 최고예요! 🌟';
+    }
 
     $('missionEmpty').hidden = total > 0;
     $('todayKicker').textContent = total ? '오늘의 미션 · ' + state.missions.length + '개' : '오늘의 미션';
   }
 
-  function toggleMission(id, btn) {
+  function findMission(id) {
     var m = null;
     state.missions.forEach(function (x) { if (x.id === id) m = x; });
+    return m;
+  }
+
+  function ensureDay(k) {
+    var rec = state.days[k];
+    if (!rec) rec = state.days[k] = { total: missionCount(), done: {}, perfect: false };
+    rec.total = missionCount();
+    return rec;
+  }
+
+  function toggleMission(id) {
+    var m = findMission(id);
     if (!m) return;
 
     var k = todayKey();
-    var rec = state.days[k];
-    if (!rec) {
-      rec = state.days[k] = { total: missionCount(), done: {}, perfect: false };
-    }
-    rec.total = missionCount();
+    var rec = ensureDay(k);
+    var wasDone = countOf(k, id) > 0;
 
-    var wasDone = !!rec.done[id];
     if (wasDone) {
       delete rec.done[id];
+      // 그날 이 미션의 기본·추가 기록을 함께 지워요.
       state.log = state.log.filter(function (e) {
-        return !(e.reason === 'mission' && e.date === k && e.ref === id);
+        return !((e.reason === 'mission' || e.reason === 'mission-extra') && e.date === k && e.ref === id);
       });
     } else {
       rec.done[id] = 1;
       // 그때의 별 단가로 원 금액을 계산해 함께 저장해요. 나중에 단가를 바꾸거나 체크를 풀어도 정확히 되돌아갑니다.
-      addLog(m.stars, 'mission', k, id, m.label, m.stars * state.wonPerStar, state.wonPerStar);
+      addLog(m.stars, 'mission', k, id, m.label, m.stars * state.wonPerStar, state.wonPerStar, 0);
     }
 
     var perfectBefore = rec.perfect;
@@ -756,7 +872,7 @@
     var fresh = null;
     var nodes = $('missionList').children;
     for (var i = 0; i < nodes.length; i++) {
-      if (nodes[i].dataset.id === id) fresh = nodes[i];
+      if (nodes[i].dataset.id === id) fresh = nodes[i].querySelector('.mission');
     }
     if (!wasDone && fresh) {
       fresh.classList.add('just-done');
@@ -772,10 +888,87 @@
     cheer.classList.add('bump');
   }
 
-  /* ---------------- render: week ---------------- */
+  // 같은 날 한 번 더 — 책 2권째, 독서감상문 2번째처럼 기본 미션을 넘겨서 한 일을 바로 기록해요.
+  function addExtra(id) {
+    var m = findMission(id);
+    if (!m) return;
+
+    var k = todayKey();
+    var cnt = countOf(k, id);
+    if (cnt <= 0) { toggleMission(id); return; }
+
+    ensureDay(k).done[id] = clamp(cnt + 1, 1, 99);
+    // 몇 번째 추가인지(extra)까지 남겨서 지갑 내역에 “책 읽기 (추가 1회)”로 보여요.
+    // reason 은 기존과 같은 'mission' 으로 두어 예전 화면(캐시된 app.js)에서도 똑같이 계산·취소돼요.
+    addLog(m.stars, 'mission', k, id, m.label, m.stars * state.wonPerStar, state.wonPerStar, cnt);
+    syncPerfect(k);
+    save();
+
+    renderToday();
+    renderBalance();
+    renderWeek();
+
+    var anchor = null;
+    var nodes = $('missionList').children;
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].dataset.id === id) anchor = nodes[i].querySelector('.m-add');
+    }
+    if (anchor) {
+      var r = anchor.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2, 8);
+    }
+    toast(m.emoji + ' ' + m.label + ' 한 번 더! +' + m.stars + '⭐ (+' + wonText(m.stars * state.wonPerStar) + ')');
+  }
+
+  // 추가 기록 하나만 취소해요. (기본 1회는 카드를 다시 눌러 취소)
+  function removeExtra(id) {
+    var m = findMission(id);
+    if (!m) return;
+
+    var k = todayKey();
+    var rec = state.days[k];
+    var cnt = countOf(k, id);
+    if (!rec || cnt < 2) return;
+
+    rec.done[id] = cnt - 1;
+    var extras = state.log.filter(function (e) {
+      return (e.reason === 'mission' || e.reason === 'mission-extra') && e.date === k && e.ref === id && (e.extra || 0) > 0;
+    }).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+    if (extras.length) {
+      var gone = extras[0];
+      state.log = state.log.filter(function (e) { return e !== gone; });
+      // 남은 추가 기록의 번호를 1, 2, 3… 으로 다시 매겨요.
+      state.log.filter(function (e) {
+        return (e.reason === 'mission' || e.reason === 'mission-extra') && e.date === k && e.ref === id && (e.extra || 0) > 0;
+      }).sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); })
+        .forEach(function (e, i) { e.extra = i + 1; });
+    }
+
+    syncPerfect(k);
+    save();
+
+    renderToday();
+    renderBalance();
+    renderWeek();
+    toast(m.emoji + ' ' + m.label + ' 추가 1회를 취소했어요.');
+  }
+
+  /* ---------------- render: week / month / year ---------------- */
   var weekOffset = 0;
+  var periodView = 'week';
+  var monthCursor = null;
+  var yearCursor = null;
+  var selectedDay = '';
+  var MONTH_BACK = 24;
+  var YEAR_BACK = 5;
 
   function renderWeek() {
+    renderWeekGrid();
+    if (periodView === 'month') renderMonth();
+    else if (periodView === 'year') renderYear();
+  }
+
+  function renderWeekGrid() {
     var base = addDays(startOfWeek(new Date()), weekOffset * 7);
     var days = [];
     for (var i = 0; i < 7; i++) days.push(addDays(base, i));
@@ -827,7 +1020,7 @@
 
       if (perfect) perfectDays++;
       state.log.forEach(function (e) {
-        if (e.date === k && (e.reason === 'mission' || e.reason === 'perfect') && e.delta > 0) {
+        if (e.date === k && isStudyReason(e.reason) && e.delta > 0) {
           weekStars += e.delta;
         }
       });
@@ -843,6 +1036,250 @@
       : '오늘 모든 미션을 해내면 연속 기록이 시작돼요!';
 
     $('weekPrev').disabled = weekOffset <= -12;
+  }
+
+  function setPeriod(name) {
+    if (name !== 'week' && name !== 'month' && name !== 'year') return;
+    periodView = name;
+    $('periodWeek').hidden = name !== 'week';
+    $('periodMonth').hidden = name !== 'month';
+    $('periodYear').hidden = name !== 'year';
+    document.querySelectorAll('#periodSeg .seg-btn').forEach(function (b) {
+      var on = b.dataset.period === name;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (name === 'week') renderWeekGrid();
+    else if (name === 'month') renderMonth();
+    else renderYear();
+  }
+
+  /* ---------------- render: month ---------------- */
+  function renderMonth() {
+    var today = new Date();
+    if (!monthCursor) monthCursor = { y: today.getFullYear(), m: today.getMonth() };
+    var y = monthCursor.y;
+    var m = monthCursor.m;
+    var stats = monthStats(y, m);
+    var prefix = y + '-' + pad2(m + 1);
+    var tk = todayKey();
+
+    $('monthTitle').textContent = y + '년 ' + (m + 1) + '월';
+
+    var behind = (today.getFullYear() - y) * 12 + (today.getMonth() - m);
+    $('monthPrev').disabled = behind >= MONTH_BACK;
+    $('monthNext').disabled = behind <= 0;
+
+    // 이 달을 열면 오늘(또는 그달 마지막으로 학습한 날)을 먼저 보여 줘요.
+    if (!selectedDay || selectedDay.slice(0, 7) !== prefix) {
+      selectedDay = '';
+      if (tk.slice(0, 7) === prefix) {
+        selectedDay = tk;
+      } else {
+        for (var bd = daysInMonth(y, m); bd >= 1; bd--) {
+          var bk = keyOf(new Date(y, m, bd));
+          if (stats.days[bk] && stats.days[bk].done > 0) { selectedDay = bk; break; }
+        }
+        if (!selectedDay) selectedDay = prefix + '-01';
+      }
+    }
+
+    var grid = $('calGrid');
+    grid.textContent = '';
+
+    var lead = (new Date(y, m, 1).getDay() + 6) % 7;
+    for (var i = 0; i < lead; i++) {
+      var pad = document.createElement('span');
+      pad.className = 'cal-pad';
+      grid.appendChild(pad);
+    }
+
+    var lastDate = daysInMonth(y, m);
+    for (var d = 1; d <= lastDate; d++) {
+      var k = keyOf(new Date(y, m, d));
+      var s = stats.days[k] || { stars: 0, won: 0, done: 0, total: missionCount(), perfect: false };
+
+      var cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = 'cal-cell';
+      if (s.perfect) cell.classList.add('perfect');
+      else if (s.done > 0) cell.classList.add('partial');
+      if (k === tk) cell.classList.add('is-today');
+      if (k > tk) cell.classList.add('is-future');
+      if (k === selectedDay) cell.classList.add('is-selected');
+      cell.dataset.day = k;
+      cell.setAttribute('aria-label', (m + 1) + '월 ' + d + '일' +
+        (s.stars > 0 ? ' · 별 ' + s.stars + '개' : (s.done > 0 ? ' · ' + s.done + '개 완료' : ' · 기록 없음')));
+
+      var num = document.createElement('span');
+      num.className = 'd-num';
+      num.textContent = String(d);
+
+      var sticker = document.createElement('span');
+      sticker.className = 'cal-sticker';
+      sticker.textContent = s.perfect ? '⭐' : (s.done > 0 ? '🌱' : '');
+
+      var st = document.createElement('span');
+      st.className = 'cal-stars';
+      st.textContent = s.stars > 0 ? '⭐' + s.stars : '';
+
+      cell.appendChild(num);
+      cell.appendChild(sticker);
+      cell.appendChild(st);
+      grid.appendChild(cell);
+    }
+
+    $('monthStars').textContent = fmtNum(stats.stars);
+    $('monthWon').textContent = fmtNum(stats.won);
+    $('monthPerfect').textContent = stats.perfectDays;
+    $('monthStudy').textContent = stats.studyDays;
+
+    renderDayDetail();
+  }
+
+  function timeLabel(ts) {
+    var d = new Date(Number(ts) || Date.now());
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  // 달력에서 고른 날의 완료 미션·추가 학습 요약
+  function renderDayDetail() {
+    var title = $('dayDetailTitle');
+    var sum = $('dayDetailSum');
+    var list = $('dayDetailList');
+    var empty = $('dayDetailEmpty');
+    var k = selectedDay;
+
+    list.textContent = '';
+
+    if (!k) {
+      title.textContent = '날짜를 눌러 보세요';
+      sum.textContent = '';
+      empty.hidden = false;
+      empty.textContent = '달력에서 날짜를 누르면 그날 한 일이 보여요.';
+      return;
+    }
+
+    var d = parseKey(k);
+    title.textContent = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DOW[d.getDay()] + ')';
+
+    var s = dayStats(k);
+    sum.textContent = s.stars > 0 ? '⭐ ' + s.stars + ' · ' + wonText(s.won) : '';
+
+    var ents = state.log.filter(function (e) {
+      return e.date === k && isStudyReason(e.reason) && e.delta > 0;
+    }).sort(function (a, b) { return (a.ts || 0) - (b.ts || 0); });
+
+    ents.forEach(function (e) {
+      var li = document.createElement('li');
+
+      var ico = document.createElement('span');
+      ico.className = 'h-emoji';
+
+      var main = document.createElement('span');
+      main.className = 'h-main';
+
+      var what = document.createElement('span');
+      what.className = 'd-what';
+
+      var sub = document.createElement('span');
+      sub.className = 'd-sub';
+
+      var amt = document.createElement('span');
+      amt.className = 'd-amt';
+
+      if (e.reason === 'perfect') {
+        ico.textContent = '🎉';
+        what.textContent = '모든 미션 완료 보너스';
+        sub.textContent = '보너스 · ' + timeLabel(e.ts);
+      } else {
+        var mm = findMission(e.ref);
+        var ex = e.extra || 0;
+        ico.textContent = mm ? mm.emoji : '📋';
+        what.textContent = (e.label || '미션') +
+          (ex > 0 ? ' (추가 ' + ex + '회)' : '');
+        sub.textContent = (ex > 0 ? '추가 학습' : '기본 미션') + ' · ' + timeLabel(e.ts);
+      }
+
+      amt.textContent = '+' + e.delta + '⭐';
+
+      main.appendChild(what);
+      main.appendChild(sub);
+      li.appendChild(ico);
+      li.appendChild(main);
+      li.appendChild(amt);
+      list.appendChild(li);
+    });
+
+    empty.hidden = ents.length > 0;
+    if (!ents.length) {
+      empty.textContent = s.done > 0 ? '미션은 했지만 별 내역이 없어요.' : '이 날은 아직 기록이 없어요.';
+    }
+  }
+
+  /* ---------------- render: year ---------------- */
+  function renderYear() {
+    var today = new Date();
+    if (!yearCursor) yearCursor = today.getFullYear();
+    var y = yearCursor;
+
+    $('yearTitle').textContent = y + '년';
+    $('yearNext').disabled = y >= today.getFullYear();
+    $('yearPrev').disabled = y <= today.getFullYear() - YEAR_BACK;
+
+    var box = $('yearList');
+    box.textContent = '';
+
+    var tot = { stars: 0, won: 0, perfectDays: 0, studyDays: 0 };
+
+    for (var m = 0; m < 12; m++) {
+      var s = monthStats(y, m);
+      tot.stars += s.stars;
+      tot.won += s.won;
+      tot.perfectDays += s.perfectDays;
+      tot.studyDays += s.studyDays;
+
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'ym-row' + (y === today.getFullYear() && m === today.getMonth() ? ' is-now' : '');
+      row.dataset.month = String(m);
+      row.setAttribute('aria-label', (m + 1) + '월 기록 보기');
+
+      var name = document.createElement('span');
+      name.className = 'ym-name';
+      name.textContent = (m + 1) + '월';
+
+      var body = document.createElement('span');
+      body.className = 'ym-body';
+
+      var bar = document.createElement('span');
+      bar.className = 'ym-bar';
+      var fill = document.createElement('i');
+      fill.style.width = Math.round((s.studyDays / daysInMonth(y, m)) * 100) + '%';
+      bar.appendChild(fill);
+
+      var sub = document.createElement('span');
+      sub.className = 'ym-sub';
+      sub.textContent = '학습 ' + s.studyDays + '일 · 모두 완료 ' + s.perfectDays + '일' +
+        (s.won > 0 ? ' · ' + wonText(s.won) : '');
+
+      body.appendChild(bar);
+      body.appendChild(sub);
+
+      var stars = document.createElement('span');
+      stars.className = 'ym-stars';
+      stars.textContent = '⭐ ' + s.stars;
+
+      row.appendChild(name);
+      row.appendChild(body);
+      row.appendChild(stars);
+      box.appendChild(row);
+    }
+
+    $('yearStars').textContent = fmtNum(tot.stars);
+    $('yearWon').textContent = fmtNum(tot.won);
+    $('yearPerfect').textContent = tot.perfectDays;
+    $('yearStudy').textContent = tot.studyDays;
   }
 
   /* ---------------- render: wallet ---------------- */
@@ -1037,13 +1474,29 @@
   }
 
   function historyMeta(e) {
-    if (e.reason === 'mission') {
+    if (e.reason === 'mission' || e.reason === 'mission-extra') {
       var m = null;
       state.missions.forEach(function (x) { if (x.id === e.ref) m = x; });
+      var n = e.extra || 0;
+      if (n > 0) {
+        return {
+          emoji: m ? m.emoji : '📋',
+          title: (e.label || '미션') + ' (추가 ' + n + '회)',
+          tag: '추가 학습'
+        };
+      }
       return { emoji: m ? m.emoji : '📋', title: e.label || '미션 완료', tag: '미션 적립' };
     }
     if (e.reason === 'perfect') return { emoji: '🎉', title: '모든 미션 완료 보너스', tag: '보너스 적립' };
-    if (e.reason === 'manual') return { emoji: '🙌', title: e.label || '부모님 지급', tag: '부모님 지급' };
+    if (e.reason === 'manual') {
+      var minus = (Number(e.delta) || 0) < 0;
+      var hasReason = !!(e.label && e.label !== '부모님 지급');
+      return {
+        emoji: minus ? '📉' : '🙌',
+        title: hasReason ? e.label : (minus ? '부모님 차감' : '부모님 지급'),
+        tag: minus ? '부모님 차감' : '부모님 지급'
+      };
+    }
     if (e.reason === 'settle') {
       return {
         emoji: '💰',
@@ -1304,6 +1757,22 @@
     save();
     renderAll();
     toast('별 1개 = ' + wonText(raw) + '으로 바꿨어요.' + (kept > 0 ? ' 모은 용돈 ' + wonText(kept) + '은 그대로예요.' : ''));
+  }
+
+  // 부모님이 별·용돈을 직접 주거나 뺄 때 — 사유를 적으면 그대로 내역에 남아요.
+  function grantStars(v) {
+    if (!v) return;
+    var el = $('grantReason');
+    var reason = el ? el.value.trim().slice(0, 30) : '';
+    addLog(v, 'manual', todayKey(), '', reason || '부모님 지급', v * state.wonPerStar, state.wonPerStar, 0);
+    if (el) el.value = '';
+    save();
+    renderBalance();
+    renderWallet();
+    renderParent();
+    var money = wonText(Math.abs(v) * state.wonPerStar);
+    toast((v > 0 ? '별 ' + v + '개(' + money + ')를 주었어요.' : '별 ' + Math.abs(v) + '개(' + money + ')를 뺐어요.') +
+      (reason ? ' 사유: ' + reason : ''));
   }
 
   function fieldRow(opts) {
@@ -1567,9 +2036,58 @@
     });
 
     $('missionList').addEventListener('click', function (ev) {
+      var add = ev.target.closest('.m-add');
+      if (add) { addExtra(add.dataset.add); return; }
+      var sub = ev.target.closest('.m-sub');
+      if (sub) { removeExtra(sub.dataset.sub); return; }
       var btn = ev.target.closest('.mission');
       if (!btn) return;
-      toggleMission(btn.dataset.id, btn);
+      toggleMission(btn.dataset.id);
+    });
+
+    $('periodSeg').addEventListener('click', function (ev) {
+      var b = ev.target.closest('.seg-btn');
+      if (!b) return;
+      setPeriod(b.dataset.period);
+    });
+    $('monthPrev').addEventListener('click', function () {
+      if ($('monthPrev').disabled) return;
+      var m = monthCursor.m - 1, y = monthCursor.y;
+      if (m < 0) { m = 11; y--; }
+      monthCursor = { y: y, m: m };
+      selectedDay = '';
+      renderMonth();
+    });
+    $('monthNext').addEventListener('click', function () {
+      if ($('monthNext').disabled) return;
+      var m = monthCursor.m + 1, y = monthCursor.y;
+      if (m > 11) { m = 0; y++; }
+      monthCursor = { y: y, m: m };
+      selectedDay = '';
+      renderMonth();
+    });
+    $('calGrid').addEventListener('click', function (ev) {
+      var cell = ev.target.closest('.cal-cell');
+      if (!cell) return;
+      selectedDay = cell.dataset.day;
+      renderMonth();
+    });
+    $('yearPrev').addEventListener('click', function () {
+      if ($('yearPrev').disabled) return;
+      yearCursor--;
+      renderYear();
+    });
+    $('yearNext').addEventListener('click', function () {
+      if ($('yearNext').disabled) return;
+      yearCursor++;
+      renderYear();
+    });
+    $('yearList').addEventListener('click', function (ev) {
+      var row = ev.target.closest('.ym-row');
+      if (!row) return;
+      monthCursor = { y: yearCursor, m: parseInt(row.dataset.month, 10) || 0 };
+      selectedDay = '';
+      setPeriod('month');
     });
 
     $('weekPrev').addEventListener('click', function () {
@@ -1677,27 +2195,15 @@
 
     document.querySelectorAll('[data-grant]').forEach(function (b) {
       b.addEventListener('click', function () {
-        var v = parseInt(b.dataset.grant, 10);
-        if (!v) return;
-        addLog(v, 'manual', todayKey(), '', '부모님 지급', v * state.wonPerStar, state.wonPerStar);
-        save();
-        renderBalance();
-        renderParent();
-        toast(v > 0
-          ? '별 ' + v + '개(' + wonText(v * state.wonPerStar) + ')를 주었어요.'
-          : '별 ' + Math.abs(v) + '개(' + wonText(Math.abs(v) * state.wonPerStar) + ')를 뺐어요.');
+        grantStars(parseInt(b.dataset.grant, 10) || 0);
       });
     });
 
     $('grantCustom').addEventListener('click', function () {
       var v = parseInt($('customGrant').value, 10);
       if (!v) { toast('지급할 별 개수를 적어 주세요.'); return; }
-      addLog(v, 'manual', todayKey(), '', '부모님 지급', v * state.wonPerStar, state.wonPerStar);
       $('customGrant').value = '';
-      save();
-      renderBalance();
-      renderParent();
-      toast('별 ' + v + '개(' + wonText(v * state.wonPerStar) + ')만큼 용돈을 조정했어요.');
+      grantStars(v);
     });
 
     $('resetToday').addEventListener('click', function () {

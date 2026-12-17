@@ -256,7 +256,54 @@ button{font-family:inherit;color:inherit;}
 .mission.just-done{animation:mission-done .5s ease;}
 @keyframes mission-done{0%{transform:scale(1);}30%{transform:scale(1.02);}60%{transform:scale(.995);}100%{transform:scale(1);}}
 
-/* ---------- week ---------- */
+/* 같은 날 한 번 더 (추가 학습) */
+.mission-row{display:flex;flex-direction:column;gap:6px;}
+.mission-extra{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:0 12px 2px 20px;}
+.m-times{
+  font-size:.74rem;font-weight:800;color:#1E8A70;
+  background:var(--mint-soft);border-radius:999px;padding:3px 10px;
+  line-height:1.3;
+}
+.m-add{
+  display:inline-flex;align-items:center;gap:5px;
+  min-height:36px;padding:6px 13px;border-radius:999px;
+  border:1.5px dashed #9CE6D1;background:#fff;
+  font-size:.78rem;font-weight:800;color:#1E8A70;cursor:pointer;
+  transition:transform .12s ease,background .18s ease,border-color .18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.m-add:hover{background:#F0FBF7;border-color:var(--mint);}
+.m-add:active{transform:scale(.96);}
+.m-add b{font-size:.72rem;color:#B08A17;font-weight:800;}
+.m-sub{
+  width:34px;height:34px;flex:0 0 34px;border-radius:50%;
+  border:1px solid var(--line);background:#fff;color:var(--ink-3);
+  font-size:.94rem;font-weight:800;line-height:1;cursor:pointer;
+  transition:transform .12s ease,background .18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.m-sub:hover{background:#FFF1F5;color:#C05A78;border-color:#FFD5DE;}
+.m-sub:active{transform:scale(.94);}
+
+/* ---------- week / month / year ---------- */
+.seg{
+  display:flex;gap:4px;padding:5px;
+  background:rgba(255,255,255,.82);border:1px solid var(--line);
+  border-radius:999px;box-shadow:var(--shadow-sm);
+}
+.seg-btn{
+  flex:1 1 0;min-height:44px;padding:9px 12px;
+  border:0;border-radius:999px;background:transparent;
+  font-size:.94rem;font-weight:800;color:var(--ink-2);cursor:pointer;
+  transition:background .18s ease,color .18s ease,box-shadow .18s ease,transform .12s ease;
+  white-space:nowrap;
+}
+.seg-btn:hover{color:var(--ink);background:#FFF6E4;}
+.seg-btn:active{transform:scale(.97);}
+.seg-btn.is-active{background:#fff;color:var(--ink);box-shadow:0 4px 12px rgba(160,130,70,.16);}
+.period-panel{display:flex;flex-direction:column;gap:16px;}
+.period-panel[hidden]{display:none;}
+
 .week-card{padding:20px 18px;}
 .week-nav{display:flex;align-items:center;justify-content:space-between;gap:8px;}
 .week-title{text-align:center;}
@@ -315,6 +362,76 @@ button{font-family:inherit;color:inherit;}
 .stat-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
 .stat{padding:16px 18px;}
 .stat-num{font-family:var(--font-head);font-size:1.3rem;margin-top:2px;}
+.stat-unit{font-family:var(--font-body);font-size:.74rem;font-weight:800;color:var(--ink-2);margin-left:2px;}
+.stat-row-4{grid-template-columns:repeat(4,minmax(0,1fr));}
+.stat-row-4 .stat{padding:14px 14px 15px;}
+.stat-row-4 .stat-num{font-size:1.14rem;}
+.stat-row-4 .muted{font-size:.78rem;}
+
+/* 월간 달력 */
+.cal-dow{
+  display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;
+  margin-top:16px;text-align:center;
+  font-size:.74rem;font-weight:800;color:var(--ink-3);
+}
+.cal-dow .sun{color:#D9738C;}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-top:8px;}
+.cal-pad{min-height:60px;}
+.cal-cell{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  min-height:60px;padding:5px 1px 4px;
+  border-radius:12px;border:1px solid #F4EBD9;background:#FFFDF6;
+  cursor:pointer;
+  transition:transform .12s ease,background .18s ease,border-color .18s ease,box-shadow .18s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.cal-cell:hover{border-color:#E6D9BE;}
+.cal-cell:active{transform:scale(.95);}
+.d-num{font-family:var(--font-head);font-size:.94rem;line-height:1.15;color:var(--ink-2);}
+.cal-sticker{font-size:.86rem;line-height:1;}
+.cal-stars{font-size:.58rem;font-weight:800;color:#B08A17;line-height:1.15;min-height:.7em;}
+.cal-cell.perfect{background:linear-gradient(180deg,#FFFAE0,#FFF3C0);border-color:#FFE18B;}
+.cal-cell.perfect .d-num{color:#8A6300;}
+.cal-cell.partial{background:linear-gradient(180deg,#F4FCF9,#E9F9F3);border-color:#C8EFE2;}
+.cal-cell.is-today{outline:3px solid #FFD75E;outline-offset:-1px;}
+.cal-cell.is-selected{box-shadow:0 0 0 3px rgba(79,208,174,.5);}
+.cal-cell.is-future{opacity:.4;cursor:default;}
+.cal-cell.is-future:active{transform:none;}
+.legend-hint{color:var(--ink-3);font-style:italic;}
+
+/* 그날 기록 */
+.day-detail .panel-head{margin-bottom:10px;}
+.day-detail .hint{font-weight:800;color:#B08A17;}
+.day-detail .history li{padding:10px 12px;}
+.day-detail .h-emoji{flex:0 0 34px;width:34px;height:34px;font-size:1rem;}
+.day-detail .d-what{font-weight:700;font-size:.9rem;line-height:1.35;word-break:keep-all;}
+.day-detail .d-sub{font-size:.72rem;color:var(--ink-3);}
+.day-detail .d-amt{flex:0 0 auto;font-family:var(--font-head);font-size:.94rem;color:#B08A17;}
+
+/* 연간 월별 요약 */
+.year-list{display:flex;flex-direction:column;gap:6px;margin-top:16px;}
+.ym-row{
+  display:flex;align-items:center;gap:10px;
+  padding:9px 12px;border-radius:13px;border:1px solid var(--line);
+  background:#FFFDF6;text-align:left;cursor:pointer;min-height:48px;
+  transition:background .18s ease,border-color .18s ease,transform .12s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.ym-row:hover{background:#FFF6E4;border-color:#E6D9BE;}
+.ym-row:active{transform:scale(.99);}
+.ym-row.is-now{border-color:#FFD75E;background:#FFF9E3;}
+.ym-name{flex:0 0 40px;font-family:var(--font-head);font-size:.96rem;color:var(--ink);}
+.ym-body{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px;}
+.ym-bar{display:block;height:8px;border-radius:999px;background:#F4EDE0;overflow:hidden;}
+.ym-bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#7FE3C4,#59D3B0 55%,#FFD75E);}
+.ym-sub{font-size:.68rem;font-weight:700;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ym-stars{flex:0 0 auto;font-family:var(--font-head);font-size:.94rem;color:#B08A17;white-space:nowrap;}
+.year-hint{padding:12px 4px 0;}
+
+/* 부모님 별 지급 사유 */
+.grant-reason{margin-bottom:10px;}
+.grant-reason .in{width:100%;}
+.grant-reason .muted{margin-top:5px;padding-left:2px;}
 
 /* ---------- timer ---------- */
 .timer-card{display:flex;flex-direction:column;align-items:center;gap:18px;padding:22px 18px 24px;}
@@ -463,6 +580,21 @@ button{font-family:inherit;color:inherit;}
   .wallet-history li{padding:10px 12px;gap:8px;}
   .h-amt{font-size:.92rem;}
   .h-main .h-what{font-size:.86rem;}
+  .stat-row-4{grid-template-columns:1fr 1fr;}
+  .stat-row-4 .stat{padding:12px 12px 13px;}
+  .stat-row-4 .stat-num{font-size:1.04rem;}
+  .cal-grid{gap:4px;}
+  .cal-dow{gap:4px;}
+  .cal-pad{min-height:54px;}
+  .cal-cell{min-height:54px;padding:4px 0 3px;border-radius:10px;}
+  .d-num{font-size:.86rem;}
+  .cal-sticker{font-size:.74rem;}
+  .cal-stars{font-size:.54rem;}
+  .mission-extra{padding:0 8px 2px 12px;gap:6px;}
+  .m-add{min-height:34px;padding:5px 11px;font-size:.74rem;}
+  .ym-row{padding:8px 10px;gap:8px;}
+  .ym-name{flex-basis:34px;font-size:.9rem;}
+  .ym-sub{font-size:.64rem;}
 }
 
 /* ---------- parent ---------- */

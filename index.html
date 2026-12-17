@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=10">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <div class="sky-glow" aria-hidden="true"></div>
@@ -47,8 +47,8 @@
     <button class="tab is-active" type="button" data-view="today" aria-controls="view-today" aria-selected="true">
       <span class="tab-ico" aria-hidden="true">📋</span><span class="tab-txt">오늘 미션</span>
     </button>
-    <button class="tab" type="button" data-view="week" aria-controls="view-week" aria-selected="false">
-      <span class="tab-ico" aria-hidden="true">📅</span><span class="tab-txt">주간 스티커</span>
+    <button class="tab" type="button" data-view="week" aria-controls="view-week" aria-selected="false" title="주간·월간·연간 기록">
+      <span class="tab-ico" aria-hidden="true">📅</span><span class="tab-txt">스티커·통계</span>
     </button>
     <button class="tab" type="button" data-view="timer" aria-controls="view-timer" aria-selected="false">
       <span class="tab-ico" aria-hidden="true">⏱️</span><span class="tab-txt">집중 타이머</span>
@@ -85,48 +85,141 @@
 
       <div class="section-head">
         <h3>미션 목록</h3>
-        <span class="hint">카드를 눌러 체크!</span>
+        <span class="hint">카드를 눌러 체크 · 한 번 더 하면 +1</span>
       </div>
       <div class="mission-list" id="missionList"></div>
       <p class="empty" id="missionEmpty" hidden>아직 미션이 없어요. <b>부모님</b> 탭에서 미션을 추가해 주세요.</p>
     </section>
 
-    <!-- 주간 스티커판 -->
-    <section class="view" id="view-week" role="tabpanel" aria-label="주간 스티커판" hidden>
-      <div class="card week-card">
-        <div class="week-nav">
-          <button class="icon-btn" type="button" id="weekPrev" aria-label="이전 주">‹</button>
-          <div class="week-title">
-            <p class="kicker">주간 스티커판</p>
-            <p class="week-range" id="weekRange">-</p>
+    <!-- 주간 · 월간 · 연간 기록 -->
+    <section class="view" id="view-week" role="tabpanel" aria-label="활동 기록과 통계" hidden>
+      <div class="seg" id="periodSeg" role="tablist" aria-label="기간 보기">
+        <button class="seg-btn is-active" type="button" data-period="week" role="tab" aria-selected="true">주간</button>
+        <button class="seg-btn" type="button" data-period="month" role="tab" aria-selected="false">월간</button>
+        <button class="seg-btn" type="button" data-period="year" role="tab" aria-selected="false">연간</button>
+      </div>
+
+      <div class="period-panel" id="periodWeek">
+        <div class="card week-card">
+          <div class="week-nav">
+            <button class="icon-btn" type="button" id="weekPrev" aria-label="이전 주">‹</button>
+            <div class="week-title">
+              <p class="kicker">주간 스티커판</p>
+              <p class="week-range" id="weekRange">-</p>
+            </div>
+            <button class="icon-btn" type="button" id="weekNext" aria-label="다음 주">›</button>
           </div>
-          <button class="icon-btn" type="button" id="weekNext" aria-label="다음 주">›</button>
+          <div class="week-grid" id="weekGrid"></div>
+          <div class="week-legend">
+            <span><i class="dot dot-perfect"></i>모두 완료</span>
+            <span><i class="dot dot-partial"></i>조금 완료</span>
+            <span><i class="dot dot-none"></i>아직</span>
+          </div>
         </div>
-        <div class="week-grid" id="weekGrid"></div>
-        <div class="week-legend">
-          <span><i class="dot dot-perfect"></i>모두 완료</span>
-          <span><i class="dot dot-partial"></i>조금 완료</span>
-          <span><i class="dot dot-none"></i>아직</span>
+
+        <div class="card streak-card">
+          <div class="streak-fire" aria-hidden="true">🔥</div>
+          <div>
+            <p class="kicker">연속 달성</p>
+            <p class="streak-big"><b id="streakNumber">0</b>일</p>
+            <p class="muted" id="streakMsg">오늘 모든 미션을 해내면 연속 기록이 시작돼요!</p>
+          </div>
+        </div>
+
+        <div class="stat-row">
+          <div class="card stat">
+            <p class="muted">이번 주 모은 별</p>
+            <p class="stat-num">⭐ <b id="weekStars">0</b></p>
+          </div>
+          <div class="card stat">
+            <p class="muted">모두 완료한 날</p>
+            <p class="stat-num">🎉 <b id="weekPerfect">0</b>일</p>
+          </div>
         </div>
       </div>
 
-      <div class="card streak-card">
-        <div class="streak-fire" aria-hidden="true">🔥</div>
-        <div>
-          <p class="kicker">연속 달성</p>
-          <p class="streak-big"><b id="streakNumber">0</b>일</p>
-          <p class="muted" id="streakMsg">오늘 모든 미션을 해내면 연속 기록이 시작돼요!</p>
+      <div class="period-panel" id="periodMonth" hidden>
+        <div class="card month-card">
+          <div class="week-nav">
+            <button class="icon-btn" type="button" id="monthPrev" aria-label="이전 달">‹</button>
+            <div class="week-title">
+              <p class="kicker">월간 기록</p>
+              <p class="week-range" id="monthTitle">-</p>
+            </div>
+            <button class="icon-btn" type="button" id="monthNext" aria-label="다음 달">›</button>
+          </div>
+          <div class="cal-dow" aria-hidden="true">
+            <span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span><span class="sun">일</span>
+          </div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="week-legend">
+            <span><i class="dot dot-perfect"></i>모두 완료</span>
+            <span><i class="dot dot-partial"></i>조금 완료</span>
+            <span><i class="dot dot-none"></i>아직</span>
+            <span class="legend-hint">날짜를 누르면 그날 기록</span>
+          </div>
+        </div>
+
+        <div class="stat-row stat-row-4">
+          <div class="card stat">
+            <p class="muted">이번 달 모은 별</p>
+            <p class="stat-num">⭐ <b id="monthStars">0</b></p>
+          </div>
+          <div class="card stat">
+            <p class="muted">모은 용돈</p>
+            <p class="stat-num">💰 <b id="monthWon">0</b><span class="stat-unit">원</span></p>
+          </div>
+          <div class="card stat">
+            <p class="muted">모두 완료한 날</p>
+            <p class="stat-num">🎉 <b id="monthPerfect">0</b><span class="stat-unit">일</span></p>
+          </div>
+          <div class="card stat">
+            <p class="muted">학습한 날</p>
+            <p class="stat-num">📚 <b id="monthStudy">0</b><span class="stat-unit">일</span></p>
+          </div>
+        </div>
+
+        <div class="card day-detail">
+          <div class="panel-head">
+            <h3 id="dayDetailTitle">날짜를 눌러 보세요</h3>
+            <span class="hint" id="dayDetailSum"></span>
+          </div>
+          <ul class="history" id="dayDetailList"></ul>
+          <p class="empty" id="dayDetailEmpty" hidden>이 날은 아직 기록이 없어요.</p>
         </div>
       </div>
 
-      <div class="stat-row">
-        <div class="card stat">
-          <p class="muted">이번 주 모은 별</p>
-          <p class="stat-num">⭐ <b id="weekStars">0</b></p>
+      <div class="period-panel" id="periodYear" hidden>
+        <div class="card week-card">
+          <div class="week-nav">
+            <button class="icon-btn" type="button" id="yearPrev" aria-label="이전 해">‹</button>
+            <div class="week-title">
+              <p class="kicker">연간 기록</p>
+              <p class="week-range" id="yearTitle">-</p>
+            </div>
+            <button class="icon-btn" type="button" id="yearNext" aria-label="다음 해">›</button>
+          </div>
+          <div class="year-list" id="yearList"></div>
+          <p class="muted small year-hint">달을 누르면 그 달 기록을 자세히 볼 수 있어요.</p>
         </div>
-        <div class="card stat">
-          <p class="muted">모두 완료한 날</p>
-          <p class="stat-num">🎉 <b id="weekPerfect">0</b>일</p>
+
+        <div class="stat-row stat-row-4">
+          <div class="card stat">
+            <p class="muted">올해 모은 별</p>
+            <p class="stat-num">⭐ <b id="yearStars">0</b></p>
+          </div>
+          <div class="card stat">
+            <p class="muted">모은 용돈</p>
+            <p class="stat-num">💰 <b id="yearWon">0</b><span class="stat-unit">원</span></p>
+          </div>
+          <div class="card stat">
+            <p class="muted">모두 완료한 날</p>
+            <p class="stat-num">🎉 <b id="yearPerfect">0</b><span class="stat-unit">일</span></p>
+          </div>
+          <div class="card stat">
+            <p class="muted">총 학습 일수</p>
+            <p class="stat-num">📚 <b id="yearStudy">0</b><span class="stat-unit">일</span></p>
+          </div>
         </div>
       </div>
     </section>
@@ -285,6 +378,10 @@
             <h3>별 지급·초기화</h3>
             <span class="hint">현재 ⭐ <b id="parentBalance">0</b> · 💰 <b id="parentWonBalance">0</b>원</span>
           </div>
+          <div class="grant-reason">
+            <input class="in" id="grantReason" type="text" maxlength="30" placeholder="사유 (선택) — 예: 책 2권 더 읽음, 스스로 방 정리" aria-label="별을 주거나 뺀 사유">
+            <p class="muted small">사유를 적으면 용돈 지갑 → 최근 내역에 그대로 남아요.</p>
+          </div>
           <div class="star-tools">
             <button class="btn btn-chip" type="button" data-grant="1">+1</button>
             <button class="btn btn-chip" type="button" data-grant="2">+2</button>
@@ -375,6 +472,6 @@
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
