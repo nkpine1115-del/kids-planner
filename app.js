@@ -712,6 +712,279 @@
     }
   }
 
+  /* ---------------- 직접 넣은 캐릭터 이미지 (이 기기에만 저장) ----------------
+     고른 사진은 이 브라우저의 localStorage 'kidsPlanner.customChars.v1' 에만 남기고,
+     Firebase(payloadOf) · 백업 코드(makeBackupCode)에는 절대 넣지 않아요. */
+  var CUSTOM_CHARS_KEY = 'kidsPlanner.customChars.v1';
+  var CHAR_IMG_MAX = 240;
+  var CHAR_SLOTS = [
+    { id: 'today', name: '오늘 미션 친구', desc: '상단 로고 & 오늘 미션 응원 친구 · 기본: 구름 강아지', icon: 'ch-dog-badge', bg: '#EEF7FF', alt: '오늘 미션 친구' },
+    { id: 'project', name: '프로젝트·타이머 친구', desc: '프로젝트 목표 & 집중 타이머 친구 · 기본: 라벤더 토끼', icon: 'ch-bunny-lav', bg: '#F3EEFF', alt: '프로젝트 목표 친구' },
+    { id: 'stats', name: '스티커·통계 친구', desc: '스티커·통계 탭 인사 배너 친구 · 기본: 핑크 리본 토끼', icon: 'ch-bunny-pink', bg: '#FFF0F5', alt: '스티커·통계 친구' },
+    { id: 'wallet', name: '용돈 지갑 친구', desc: '용돈 지갑 히어로 카드 친구 · 기본: 노랑 베레모 강아지', icon: 'ch-dog-beret', bg: '#FFF8E6', alt: '용돈 지갑 친구' }
+  ];
+  var customChars = {};
+
+  function slotOf(id) {
+    var found = null;
+    CHAR_SLOTS.forEach(function (s) { if (s.id === id) found = s; });
+    return found;
+  }
+
+  function loadCustomChars() {
+    var out = {};
+    var raw = null;
+    try { raw = localStorage.getItem(CUSTOM_CHARS_KEY); } catch (e) { raw = null; }
+    if (!raw) return out;
+    try {
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return out;
+      CHAR_SLOTS.forEach(function (s) {
+        var e = parsed[s.id];
+        if (!e || typeof e !== 'object') return;
+        if (e.type === 'hidden') out[s.id] = { type: 'hidden' };
+        else if (e.type === 'image' && typeof e.src === 'string' && e.src.indexOf('data:image/') === 0) out[s.id] = { type: 'image', src: e.src };
+      });
+    } catch (e) { /* 망가진 값은 무시하고 기본 캐릭터로 보여 줘요 */ }
+    return out;
+  }
+
+  function writeCustomChars() {
+    try {
+      localStorage.setItem(CUSTOM_CHARS_KEY, JSON.stringify(customChars));
+      return true;
+    } catch (e) {
+      toast('이 기기 저장 공간이 부족해 사진을 저장하지 못했어요. 다른 사진으로 해 보세요.');
+      return false;
+    }
+  }
+
+  function applyCustomChars() {
+    // 1) 원래 캐릭터로 되돌리기
+    Array.prototype.forEach.call(document.querySelectorAll('img.char-img'), function (img) {
+      if (img.parentNode) img.parentNode.removeChild(img);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-char-host]'), function (host) {
+      host.classList.remove('char-host-hidden');
+      var svg = host.tagName.toLowerCase() === 'svg' ? host : host.querySelector('svg');
+      if (svg) svg.classList.remove('char-svg-hidden');
+    });
+
+    // 2) 저장해 둔 값 적용 (사진 또는 숨기기)
+    Array.prototype.forEach.call(document.querySelectorAll('[data-char-host]'), function (host) {
+      var slot = host.getAttribute('data-char-host');
+      var entry = customChars[slot];
+      if (!entry) return;
+      var isSvg = host.tagName.toLowerCase() === 'svg';
+      var svg = isSvg ? host : host.querySelector('svg');
+      if (entry.type === 'hidden') {
+        if (isSvg) svg.classList.add('char-svg-hidden');
+        else host.classList.add('char-host-hidden');
+        return;
+      }
+      var info = slotOf(slot);
+      var img = document.createElement('img');
+      img.src = entry.src;
+      img.alt = (info ? info.alt : '캐릭터') + ' (직접 넣은 사진)';
+      img.draggable = false;
+      if (isSvg) {
+        img.className = 'char-img ' + (host.getAttribute('class') || '');
+        host.parentNode.insertBefore(img, host);
+        host.classList.add('char-svg-hidden');
+      } else {
+        img.className = 'char-img char-img-box';
+        host.appendChild(img);
+        if (svg) svg.classList.add('char-svg-hidden');
+      }
+    });
+
+    // 캐릭터 이름이 들어간 안내 문구 정리
+    var timerSay = document.querySelector('.timer-say');
+    if (timerSay) {
+      timerSay.textContent = customChars.project ? '같이 집중할래요' : '라벤더 토끼도 같이 집중할래요';
+    }
+  }
+
+  // 고른 사진을 240px 이하로 가볍게 줄여서 data URL 로 (투명 배경은 WebP/PNG, 아니면 JPEG 폴백)
+  function resizeCharImage(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('read')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { reject(new Error('decode')); };
+        img.onload = function () {
+          try {
+            var w = img.naturalWidth || img.width;
+            var h = img.naturalHeight || img.height;
+            if (!w || !h) { reject(new Error('empty')); return; }
+            var scale = Math.min(1, CHAR_IMG_MAX / Math.max(w, h));
+            var tw = Math.max(1, Math.round(w * scale));
+            var th = Math.max(1, Math.round(h * scale));
+            var canvas = document.createElement('canvas');
+            canvas.width = tw;
+            canvas.height = th;
+            var ctx = canvas.getContext('2d');
+            ctx.imageSmoothingEnabled = true;
+            if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+            var type = String(file.type || '').toLowerCase();
+            var maybeAlpha = /^image\/(png|webp|gif|svg\+xml)$/.test(type) || type.indexOf('svg') >= 0;
+
+            ctx.clearRect(0, 0, tw, th);
+            ctx.drawImage(img, 0, 0, tw, th);
+
+            // 1) WebP — 투명 배경을 살리면서 용량이 가장 작아요.
+            var out = canvas.toDataURL('image/webp', 0.86);
+            if (out.indexOf('data:image/webp') === 0) { resolve(out); return; }
+            // 2) PNG — WebP를 못 만들면 투명을 살리는 PNG
+            if (maybeAlpha) { resolve(canvas.toDataURL('image/png')); return; }
+            // 3) JPEG — 마지막 폴백 (투명 대신 흰 배경)
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, tw, th);
+            ctx.drawImage(img, 0, 0, tw, th);
+            resolve(canvas.toDataURL('image/jpeg', 0.85));
+          } catch (e) { reject(e); }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function handleCharFile(slotId, file) {
+    var info = slotOf(slotId);
+    if (!info || !file) return;
+    if (!/^image\//.test(String(file.type || ''))) { toast('사진 파일(이미지)만 고를 수 있어요.'); return; }
+    if (file.size > 20 * 1024 * 1024) { toast('사진이 너무 커요. 15MB 이하 사진을 골라 주세요.'); return; }
+    resizeCharImage(file).then(function (src) {
+      var prev = customChars[slotId];
+      customChars[slotId] = { type: 'image', src: src };
+      if (!writeCustomChars()) {
+        if (prev) customChars[slotId] = prev; else delete customChars[slotId];
+        return;
+      }
+      applyCustomChars();
+      renderCharSlots();
+      if (slotId === 'today') renderToday();
+      toast('‘' + info.name + '’ 사진을 넣었어요! 이 기기에만 저장됐어요.');
+    }).catch(function () {
+      toast('사진을 읽을 수 없어요. 다른 사진으로 골라 주세요.');
+    });
+  }
+
+  function setCharState(slotId, mode) {
+    var info = slotOf(slotId);
+    if (!info) return;
+    if (mode === 'default') {
+      if (!customChars[slotId]) return;
+      delete customChars[slotId];
+      writeCustomChars();
+      toast('‘' + info.name + '’를 기본 캐릭터로 되돌렸어요.');
+    } else if (mode === 'hidden') {
+      customChars[slotId] = { type: 'hidden' };
+      writeCustomChars();
+      toast('‘' + info.name + '’를 숨겼어요.');
+    } else return;
+    applyCustomChars();
+    renderCharSlots();
+    if (slotId === 'today') renderToday();
+  }
+
+  function renderCharSlots() {
+    var box = $('charSlots');
+    if (!box) return;
+    box.textContent = '';
+
+    CHAR_SLOTS.forEach(function (info) {
+      var entry = customChars[info.id];
+      var mode = entry ? entry.type : 'default';
+
+      var row = document.createElement('div');
+      row.className = 'char-slot';
+      row.dataset.slot = info.id;
+      row.dataset.mode = mode;
+
+      var preview = document.createElement('div');
+      preview.className = 'char-preview' + (mode === 'hidden' ? ' is-hidden' : '');
+      preview.style.setProperty('--char-bg', info.bg);
+      if (mode === 'image') {
+        var pimg = document.createElement('img');
+        pimg.src = entry.src;
+        pimg.alt = info.alt + ' 미리보기';
+        preview.appendChild(pimg);
+      } else if (mode === 'hidden') {
+        preview.textContent = '🙈';
+        preview.setAttribute('aria-label', '숨김');
+      } else {
+        var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.setAttribute('viewBox', info.icon === 'ch-dog-badge' ? '0 0 120 120' : '0 0 200 200');
+        svg.setAttribute('aria-hidden', 'true');
+        var use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+        use.setAttribute('href', '#' + info.icon);
+        svg.appendChild(use);
+        preview.appendChild(svg);
+      }
+      row.appendChild(preview);
+
+      var body = document.createElement('div');
+      body.className = 'char-info';
+
+      var title = document.createElement('b');
+      title.textContent = info.name;
+      body.appendChild(title);
+
+      var desc = document.createElement('span');
+      desc.className = 'char-desc';
+      desc.textContent = info.desc;
+      body.appendChild(desc);
+
+      var state = document.createElement('span');
+      state.className = 'char-state';
+      state.textContent = mode === 'image' ? '✅ 내 사진이 보여요' : (mode === 'hidden' ? '🙈 숨김 (캐릭터 없이)' : '기본 캐릭터');
+      body.appendChild(state);
+
+      var btns = document.createElement('div');
+      btns.className = 'char-btns';
+
+      var pick = document.createElement('button');
+      pick.type = 'button';
+      pick.className = 'btn btn-primary btn-sm';
+      pick.setAttribute('data-char-pick', info.id);
+      pick.textContent = '📷 사진 고르기';
+      btns.appendChild(pick);
+
+      var dflt = document.createElement('button');
+      dflt.type = 'button';
+      dflt.className = 'btn btn-ghost btn-sm';
+      dflt.setAttribute('data-char-default', info.id);
+      dflt.textContent = '기본으로';
+      dflt.disabled = mode === 'default';
+      btns.appendChild(dflt);
+
+      var hide = document.createElement('button');
+      hide.type = 'button';
+      hide.className = 'btn btn-ghost btn-sm';
+      hide.setAttribute('data-char-hide', info.id);
+      hide.textContent = '숨기기';
+      hide.disabled = mode === 'hidden';
+      btns.appendChild(hide);
+
+      body.appendChild(btns);
+
+      var fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = 'image/*';
+      fileInput.className = 'char-file';
+      fileInput.hidden = true;
+      fileInput.setAttribute('data-char-file', info.id);
+      fileInput.setAttribute('aria-label', info.name + ' 사진 고르기');
+      body.appendChild(fileInput);
+
+      row.appendChild(body);
+      box.appendChild(row);
+    });
+  }
+
   /* ---------------- render: header / tabs ---------------- */
   function renderHeader() {
     var now = new Date();
@@ -751,7 +1024,7 @@
 
   /* ---------------- render: today ---------------- */
   function cheerFor(pct) {
-    if (pct >= 100) return '모두 완료! 구름 강아지가 꼬리를 흔들어요 🎉 (+2⭐ 보너스)';
+    if (pct >= 100) return customChars.today ? '모두 완료! 정말 멋져요 🎉 (+2⭐ 보너스)' : '모두 완료! 구름 강아지가 꼬리를 흔들어요 🎉 (+2⭐ 보너스)';
     if (pct >= 50) return '거의 다 왔어요! 조금만 더 힘내요 ☁️';
     if (pct > 0) return '하나씩 하고 있어요. 잘하고 있어요!';
     return '첫 미션을 골라 볼까요?';
@@ -2399,6 +2672,7 @@
       wishNote.textContent = nv > 0 ? '지금 단가로 ⭐ ' + starsAtRate(nv) + '개 값이에요.' : '가격을 원(₩)으로 적어 주세요.';
     }
 
+    renderCharSlots();
     $('backupOut').value = makeBackupCode();
     setSyncStatus(sync.status === 'off' ? 'connecting' : sync.status);
   }
@@ -2635,6 +2909,31 @@
 
     $('lockNow').addEventListener('click', lockParent);
 
+    var charSlotsBox = $('charSlots');
+    if (charSlotsBox) {
+      charSlotsBox.addEventListener('click', function (ev) {
+        var pick = ev.target.closest('[data-char-pick]');
+        if (pick) {
+          var slotId = pick.getAttribute('data-char-pick');
+          var input = charSlotsBox.querySelector('[data-char-file="' + slotId + '"]');
+          if (input) { input.value = ''; input.click(); }
+          return;
+        }
+        var dflt = ev.target.closest('[data-char-default]');
+        if (dflt) { if (!dflt.disabled) setCharState(dflt.getAttribute('data-char-default'), 'default'); return; }
+        var hide = ev.target.closest('[data-char-hide]');
+        if (hide) { if (!hide.disabled) setCharState(hide.getAttribute('data-char-hide'), 'hidden'); return; }
+      });
+      charSlotsBox.addEventListener('change', function (ev) {
+        var input = ev.target && ev.target.closest ? ev.target.closest('[data-char-file]') : null;
+        if (!input) return;
+        var slotId = input.getAttribute('data-char-file');
+        var file = input.files && input.files[0];
+        input.value = '';
+        if (file) handleCharFile(slotId, file);
+      });
+    }
+
     $('addMission').addEventListener('click', function () {
       var label = $('newMissionLabel').value.trim();
       if (!label) { toast('미션 내용을 적어 주세요.'); $('newMissionLabel').focus(); return; }
@@ -2842,10 +3141,12 @@
   /* ---------------- init ---------------- */
   function init() {
     state = loadState();
+    customChars = loadCustomChars();
     bind();
     renderTimerLabels();
     setTimerMinutes(10);
     renderAll();
+    applyCustomChars();
     showView('today');
     startSync();
     // 날짜가 바뀌면 오늘 화면을 새로 그려요

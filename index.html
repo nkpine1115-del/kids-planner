@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=20">
+<link rel="stylesheet" href="styles.css?v=21">
 </head>
 <body>
 
@@ -213,7 +213,7 @@
 
   <header class="topbar">
     <div class="brand">
-      <span class="logo" aria-hidden="true"><svg viewBox="0 0 120 120"><use href="#ch-dog-badge"/></svg></span>
+      <span class="logo" aria-hidden="true" data-char-host="today" data-char-kind="box"><svg viewBox="0 0 120 120"><use href="#ch-dog-badge"/></svg></span>
       <div class="brand-text">
         <h1>반짝 학습 플래너</h1>
         <p id="todayDate" class="brand-sub">오늘도 반짝반짝!</p>
@@ -274,7 +274,7 @@
           <span class="streak-mini" id="streakMini">🔥 0일 연속</span>
         </div>
         <div class="buddy-row">
-          <svg class="buddy today-buddy" id="todayBuddy" viewBox="0 0 200 190" data-mood="idle" role="img" aria-label="구름 강아지 친구가 응원해요">
+          <svg class="buddy today-buddy" id="todayBuddy" viewBox="0 0 200 190" data-mood="idle" role="img" aria-label="구름 강아지 친구가 응원해요" data-char-host="today">
             <use href="#ch-dog-body"/>
             <g class="m-eyes-open">
               <ellipse cx="85" cy="101" rx="5.4" ry="7.4" fill="#3D4B66"/>
@@ -317,7 +317,7 @@
       <p class="empty" id="missionEmpty" hidden>아직 미션이 없어요. <b>부모님</b> 탭에서 미션을 추가해 주세요.</p>
 
       <div class="section-head">
-        <h3><svg class="head-buddy" viewBox="0 0 200 200" aria-hidden="true"><use href="#ch-bunny-lav"/></svg>프로젝트 목표</h3>
+        <h3><svg class="head-buddy" viewBox="0 0 200 200" aria-hidden="true" data-char-host="project"><use href="#ch-bunny-lav"/></svg>프로젝트 목표</h3>
         <span class="hint">책 한 권처럼 여러 날 걸리는 목표</span>
       </div>
       <div class="project-list" id="projectList"></div>
@@ -327,7 +327,7 @@
     <!-- 주간 · 월간 · 연간 기록 -->
     <section class="view" id="view-week" role="tabpanel" aria-label="활동 기록과 통계" hidden>
       <div class="buddy-banner">
-        <svg class="buddy banner-buddy" viewBox="0 0 200 200" aria-hidden="true"><use href="#ch-bunny-pink"/></svg>
+        <svg class="buddy banner-buddy" viewBox="0 0 200 200" aria-hidden="true" data-char-host="stats"><use href="#ch-bunny-pink"/></svg>
         <div class="banner-text">
           <p class="banner-say">이번 주도 반짝반짝!</p>
           <p class="muted small">모두 해낸 날에는 파란 별 스티커가 붙어요.</p>
@@ -471,7 +471,7 @@
       <div class="card timer-card">
         <div class="timer-head">
           <p class="timer-say">라벤더 토끼도 같이 집중할래요</p>
-          <svg class="buddy timer-buddy" viewBox="0 0 200 200" aria-hidden="true"><use href="#ch-bunny-lav"/></svg>
+          <svg class="buddy timer-buddy" viewBox="0 0 200 200" aria-hidden="true" data-char-host="project"><use href="#ch-bunny-lav"/></svg>
         </div>
         <div class="timer-labels" id="timerLabels" role="group" aria-label="무엇을 할까요?"></div>
         <div class="timer-dial">
@@ -505,7 +505,7 @@
           <p class="wallet-won"><b id="walletWon">0</b><span>원</span></p>
           <p class="wallet-stars"><span aria-hidden="true">⭐</span> 모은 별 <b id="walletStars">0</b>개</p>
         </div>
-        <svg class="buddy wallet-buddy" viewBox="0 0 200 200" aria-hidden="true"><use href="#ch-dog-beret"/></svg>
+        <svg class="buddy wallet-buddy" viewBox="0 0 200 200" aria-hidden="true" data-char-host="wallet"><use href="#ch-dog-beret"/></svg>
         <div class="wallet-rate" id="walletRate">별 1개 = 50원</div>
       </div>
 
@@ -605,6 +605,15 @@
             <button class="btn btn-primary btn-sm" type="button" id="addProject">추가</button>
           </div>
           <p class="muted small add-note">순서: 이모지 · 목표 이름 · <b>보상 별</b>(1~100) · <b>목표 단계</b>(1회 완료면 1)</p>
+        </div>
+
+        <div class="card panel-card" id="charCard">
+          <div class="panel-head">
+            <h3>🖼️ 캐릭터 이미지 직접 넣기</h3>
+            <span class="hint">이 기기에만 저장</span>
+          </div>
+          <p class="muted small char-privacy">고르신 사진은 인터넷이나 서버에 올라가지 않고 이 기기에만 저장돼요. 아이 노트북·배우자 폰에서도 보이게 하려면 각 기기에서 한 번씩 넣어 주세요.</p>
+          <div class="char-slots" id="charSlots"></div>
         </div>
 
         <div class="card panel-card">
@@ -736,6 +745,6 @@
 
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="app.js?v=17"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
