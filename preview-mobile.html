@@ -5,4 +5,11 @@
   .phone{width:390px;height:844px;border-radius:40px;overflow:hidden;box-shadow:0 20px 60px rgba(20,40,70,.28);background:#fff;border:10px solid #2b3340}
   iframe{width:390px;height:844px;border:0;display:block}
 </style></head>
-<body><div class="phone"><iframe src="index.html?f=kpl_test_cinnamo_1217"></iframe></div></body></html>
+<body><div class="phone"><iframe id="app" src="index.html?f=kpl_test_cinnamo_1217"></iframe></div>
+<script>
+  try {
+    var v = new URLSearchParams(location.search).get('v') || '1';
+    document.getElementById('app').src = 'index.html?f=kpl_test_cinnamo_1217&v=' + encodeURIComponent(v);
+  } catch (e) {}
+</script>
+</body></html>
