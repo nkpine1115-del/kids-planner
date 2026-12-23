@@ -1076,6 +1076,85 @@ img.char-img.wallet-buddy{height:auto;aspect-ratio:1 / 1;border-radius:50%;backg
   .char-btns .btn{flex:1 1 auto;}
 }
 
+/* ---------- 날짜별 미션 활성화/비활성화 (부모님 탭) ---------- */
+.day-toggle-desc{line-height:1.55;}
+.day-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px;}
+.day-date{
+  flex:1 1 150px;min-width:0;max-width:210px;min-height:42px;
+  padding:7px 10px;font-family:inherit;font-size:.9rem;text-align:center;
+  -webkit-appearance:none;appearance:none;
+}
+.day-toggle-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;min-height:26px;}
+.day-rel{font-size:.86rem;font-weight:800;color:var(--ink-2);}
+.rest-badge{
+  display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;
+  background:#EFE6FF;color:#6D54A8;font-size:.74rem;font-weight:800;
+  border:1px solid #DDD0F7;
+}
+.rest-badge[hidden]{display:none;}
+.day-toggle-list{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+.dt-row{
+  display:flex;align-items:center;gap:10px;width:100%;
+  padding:10px 12px;min-height:54px;
+  background:#fff;border:1.5px solid #FBDCE8;border-radius:16px;
+  font-family:inherit;text-align:left;cursor:pointer;color:var(--ink);
+  transition:background .16s ease,border-color .16s ease,transform .1s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.dt-row:active{transform:scale(.985);}
+.dt-row:hover{border-color:#FFC2D9;}
+.dt-emoji{
+  flex:0 0 38px;width:38px;height:38px;display:grid;place-items:center;
+  font-size:19px;background:#FFF0F6;border-radius:12px;box-shadow:inset 0 0 0 1px #FBDCE8;
+}
+.dt-label{flex:1 1 auto;min-width:0;font-size:.92rem;font-weight:700;line-height:1.35;word-break:keep-all;}
+.dt-done{
+  flex:0 0 auto;font-size:.68rem;font-weight:800;color:#2E9B6B;
+  background:#E9F8F0;border-radius:999px;padding:3px 7px;
+}
+.dt-state{flex:0 0 auto;font-size:.72rem;font-weight:800;color:#C2527A;min-width:24px;text-align:right;}
+.dt-row.is-off{background:#FBF7F9;border-style:dashed;border-color:#EFD7E2;}
+.dt-row.is-off .dt-emoji{background:#F6EFF2;filter:grayscale(.5);box-shadow:none;}
+.dt-row.is-off .dt-label{color:var(--ink-3);}
+.dt-row.is-off .dt-state{color:#9C8794;}
+.switch{
+  flex:0 0 44px;width:44px;height:26px;border-radius:999px;position:relative;
+  background:#F0DCE6;transition:background .2s ease;display:inline-block;
+}
+.switch i{
+  position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;
+  background:#fff;box-shadow:0 2px 6px rgba(160,90,120,.28);
+  transition:transform .2s ease;
+}
+.dt-row[aria-checked="true"] .switch{background:linear-gradient(160deg,#FFA6C8,#F4789F);}
+.dt-row[aria-checked="true"] .switch i{transform:translateX(18px);}
+.day-toggle-quick{margin-top:12px;flex-wrap:wrap;}
+.day-toggle-quick .btn{flex:1 1 auto;}
+
+/* 오늘은 쉬는 날 */
+.rest-card{
+  display:flex;align-items:center;gap:14px;
+  padding:20px 18px;border-radius:var(--radius-sm,20px);
+  background:linear-gradient(160deg,#FBFAFF,#F1ECFF);
+  border:2px dashed #DDD0F7;
+}
+.rest-card[hidden]{display:none;}
+.rest-emoji{font-size:2rem;line-height:1;flex:0 0 auto;}
+.rest-title{font-family:var(--font-head);font-size:1.04rem;color:#5C4A8E;}
+.rest-card .muted{margin-top:2px;line-height:1.45;}
+.cal-cell.is-rest{background:#FBFAFF;border-style:dashed;border-color:#E3DAF5;}
+.cal-cell.is-rest .cal-stars{color:#7A68A8;}
+.day-cell.is-rest{background:#FBFAFF;border-style:dashed;border-color:#E3DAF5;}
+.day-cell.is-rest .d-count{color:#7A68A8;}
+
+@media (max-width:420px){
+  .dt-row{gap:8px;padding:9px 10px;}
+  .dt-emoji{flex-basis:34px;width:34px;height:34px;font-size:17px;}
+  .dt-done{font-size:.64rem;padding:3px 6px;}
+  .switch{flex-basis:42px;width:42px;}
+  .dt-row[aria-checked="true"] .switch i{transform:translateX(16px);}
+}
+
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.001s !important;animation-iteration-count:1 !important;transition-duration:.001s !important;}
 }

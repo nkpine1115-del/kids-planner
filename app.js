@@ -94,7 +94,7 @@
 
   /* ---------------- state ---------------- */
   function defaults() {
-    var st = { v: 2, missions: [], rewards: [], projects: [], days: {}, log: [], pin: '0000', wonPerStar: DEFAULT_WON_PER_STAR, wonBalance: 0, createdAt: Date.now() };
+    var st = { v: 2, missions: [], rewards: [], projects: [], days: {}, offDays: {}, log: [], pin: '0000', wonPerStar: DEFAULT_WON_PER_STAR, wonBalance: 0, createdAt: Date.now() };
     DEFAULT_MISSIONS.forEach(function (m, i) {
       st.missions.push({ id: 'm' + (i + 1), emoji: m.emoji, label: m.label, stars: m.stars });
     });
@@ -193,6 +193,19 @@
           done: sanitizeDone(d.done),
           perfect: !!d.perfect
         };
+      });
+    }
+
+    // 날짜별로 꺼 둔 미션 — { "YYYY-MM-DD": { 미션id: true } }. 없으면 그날은 모든 미션이 켜져 있어요.
+    out.offDays = {};
+    if (st.offDays && typeof st.offDays === 'object') {
+      Object.keys(st.offDays).forEach(function (k) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+        var map = st.offDays[k];
+        if (!map || typeof map !== 'object') return;
+        var clean = {};
+        Object.keys(map).forEach(function (id) { if (map[id]) clean[id] = true; });
+        if (Object.keys(clean).length) out.offDays[k] = clean;
       });
     }
 
@@ -303,6 +316,7 @@
   function hasRealData(st) {
     if (!st) return false;
     if (Array.isArray(st.log) && st.log.length > 0) return true;
+    if (st.offDays && typeof st.offDays === 'object' && Object.keys(st.offDays).length > 0) return true;
     if (st.days && typeof st.days === 'object') {
       var keys = Object.keys(st.days);
       for (var i = 0; i < keys.length; i++) {
@@ -321,6 +335,7 @@
       rewards: state.rewards,
       projects: state.projects,
       days: state.days,
+      offDays: state.offDays,
       log: state.log,
       pin: state.pin,
       wonPerStar: state.wonPerStar
@@ -475,6 +490,29 @@
   }
 
   /* ---------------- derived ---------------- */
+  /* ---------------- 날짜별 미션 활성화/비활성화 ----------------
+     기본은 모든 미션이 켜짐이에요. offDays[날짜][미션id] = true 이면 그날만 꺼져요.
+     이미 완료한 미션은 나중에 꺼 두어도 목록·분모에 남아 받은 별과 기록이 어긋나지 않아요. */
+  function isOff(k, id) {
+    return !!(state.offDays && state.offDays[k] && state.offDays[k][id]);
+  }
+  function offCountOf(k) {
+    if (!state.offDays || !state.offDays[k]) return 0;
+    var n = 0;
+    state.missions.forEach(function (m) { if (isOff(k, m.id)) n++; });
+    return n;
+  }
+  // 그날 실제로 보여 주는 미션 — 켜진 미션 + 이미 완료한(꺼 두었더라도 기록을 지키기 위해 남기는) 미션
+  function activeMissions(k) {
+    return state.missions.filter(function (m) {
+      return !isOff(k, m.id) || countOf(k, m.id) > 0;
+    });
+  }
+  // 그날 활성화된 미션이 하나도 없는 '쉬는 날'인지
+  function isRestDay(k) {
+    return missionCount() > 0 && totalOf(k) === 0;
+  }
+
   function missionCount() { return state.missions.length; }
   // 그날 그 미션을 몇 번 했는지 (1 = 기본 완료, 2 이상 = 추가 학습)
   function countOf(k, id) {
@@ -529,8 +567,15 @@
   }
   function totalOf(k) {
     var rec = state.days[k];
-    if (rec && rec.total > 0) return rec.total;
-    return missionCount();
+    var base = (rec && rec.total > 0) ? rec.total : missionCount();
+    var off = 0;
+    state.missions.forEach(function (m) {
+      if (isOff(k, m.id) && countOf(k, m.id) <= 0) off++;
+    });
+    var t = base - off;
+    var done = doneCountOf(k);
+    if (t < done) t = done;
+    return Math.max(0, t);
   }
   function isPerfect(k) {
     var rec = state.days[k];
@@ -583,8 +628,8 @@
   function syncPerfect(k) {
     var rec = state.days[k];
     if (!rec) return false;
-    var total = missionCount();
-    rec.total = total;
+    rec.total = missionCount();
+    var total = totalOf(k);
     var done = doneCountOf(k);
     var nowPerfect = total > 0 && done >= total;
     var hadBonus = state.log.some(function (e) { return e.reason === 'perfect' && e.date === k; });
@@ -604,9 +649,14 @@
 
   function calcStreak() {
     var d = new Date();
-    if (!isPerfect(todayKey())) d = addDays(d, -1);
+    if (!isPerfect(todayKey()) && !isRestDay(todayKey())) d = addDays(d, -1);
     var n = 0;
-    while (isPerfect(keyOf(d)) && n < 2000) {
+    var guard = 0;
+    while (guard++ < 2500 && n < 2000) {
+      var k = keyOf(d);
+      // 쉬는 날은 연속 기록을 끊지 않고 건너뛰어요.
+      if (isRestDay(k)) { d = addDays(d, -1); continue; }
+      if (!isPerfect(k)) break;
       n++;
       d = addDays(d, -1);
     }
@@ -1032,35 +1082,37 @@
 
   function renderToday() {
     var k = todayKey();
-    var total = missionCount();
+    var total = totalOf(k);
     var done = doneCountOf(k);
     var pct = total ? Math.round((done / total) * 100) : 0;
+    var rest = total === 0 && state.missions.length > 0;
 
     var badge = $('todayPct');
-    badge.textContent = pct + '%';
-    badge.classList.toggle('is-full', pct >= 100);
+    badge.textContent = rest ? '쉼' : pct + '%';
+    badge.classList.toggle('is-full', pct >= 100 && total > 0);
 
     var bar = $('todayBar');
     bar.style.width = pct + '%';
     $('todayProgress').setAttribute('aria-valuenow', String(pct));
 
-    $('todaySummary').textContent = done + ' / ' + total + ' 완료';
+    $('todaySummary').textContent = rest ? '오늘은 쉬는 날이에요 🌙' : done + ' / ' + total + ' 완료';
     var streak = calcStreak();
     $('streakMini').textContent = '🔥 ' + streak + '일 연속';
 
     var cheer = $('todayCheer');
-    var msg = cheerFor(pct);
+    var msg = rest ? '오늘은 쉬는 날이에요 🌙 푹 쉬고 내일 다시 반짝여요!' : cheerFor(pct);
     cheer.textContent = msg;
-    cheer.classList.toggle('is-full', pct >= 100);
+    cheer.classList.toggle('is-full', pct >= 100 && total > 0);
 
     // 응원하는 구름 강아지 표정: 시작 전 / 하던 중 / 모두 완료
     var buddyEl = $('todayBuddy');
-    if (buddyEl) buddyEl.setAttribute('data-mood', pct >= 100 ? 'full' : (pct > 0 ? 'half' : 'idle'));
+    if (buddyEl) buddyEl.setAttribute('data-mood', pct >= 100 && total > 0 ? 'full' : (pct > 0 ? 'half' : 'idle'));
 
     var list = $('missionList');
     list.textContent = '';
     var extraTotal = 0;
-    state.missions.forEach(function (m) {
+    var shown = activeMissions(k);
+    shown.forEach(function (m) {
       var cnt = countOf(k, m.id);
       var isDone = cnt > 0;
       if (cnt > 1) extraTotal += cnt - 1;
@@ -1134,14 +1186,16 @@
       list.appendChild(row);
     });
 
-    $('todaySummary').textContent = done + ' / ' + total + ' 완료' +
+    $('todaySummary').textContent = rest ? '오늘은 쉬는 날이에요 🌙' : done + ' / ' + total + ' 완료' +
       (extraTotal > 0 ? ' · 추가 ' + extraTotal + '회' : '');
     if (extraTotal > 0) {
       $('todayCheer').textContent += ' 추가 학습 ' + extraTotal + '회까지 최고예요! 🌟';
     }
 
-    $('missionEmpty').hidden = total > 0;
-    $('todayKicker').textContent = total ? '오늘의 미션 · ' + state.missions.length + '개' : '오늘의 미션';
+    $('missionEmpty').hidden = state.missions.length > 0;
+    var restEl = $('missionRest');
+    if (restEl) restEl.hidden = !rest;
+    $('todayKicker').textContent = rest ? '오늘은 쉬는 날' : (total ? '오늘의 미션 · ' + total + '개' : '오늘의 미션');
 
     // 프로젝트 목표는 오늘의 미션 진행률과 따로 보여 줘요.
     renderProjects();
@@ -1546,11 +1600,13 @@
       var done = doneCountOf(k);
       var perfect = isPerfect(k);
       var future = k > tk;
+      var restDay = !future && isRestDay(k);
 
       var cell = document.createElement('div');
       cell.className = 'day-cell';
       if (perfect) cell.classList.add('perfect');
       else if (done > 0) cell.classList.add('partial');
+      if (restDay) cell.classList.add('is-rest');
       if (k === tk) cell.classList.add('is-today');
       if (future) cell.classList.add('is-future');
 
@@ -1564,7 +1620,7 @@
 
       var count = document.createElement('span');
       count.className = 'd-count';
-      count.textContent = future ? '' : (done + '/' + total);
+      count.textContent = future ? '' : (restDay ? '쉼' : (done + '/' + total));
 
       cell.appendChild(dow);
       cell.appendChild(sticker);
@@ -1651,18 +1707,20 @@
     for (var d = 1; d <= lastDate; d++) {
       var k = keyOf(new Date(y, m, d));
       var s = stats.days[k] || { stars: 0, won: 0, done: 0, total: missionCount(), perfect: false };
+      var restDay = k <= tk && isRestDay(k);
 
       var cell = document.createElement('button');
       cell.type = 'button';
       cell.className = 'cal-cell';
       if (s.perfect) cell.classList.add('perfect');
       else if (s.done > 0) cell.classList.add('partial');
+      else if (restDay) cell.classList.add('is-rest');
       if (k === tk) cell.classList.add('is-today');
       if (k > tk) cell.classList.add('is-future');
       if (k === selectedDay) cell.classList.add('is-selected');
       cell.dataset.day = k;
       cell.setAttribute('aria-label', (m + 1) + '월 ' + d + '일' +
-        (s.stars > 0 ? ' · 별 ' + s.stars + '개' : (s.done > 0 ? ' · ' + s.done + '개 완료' : ' · 기록 없음')));
+        (restDay ? ' · 쉬는 날' : (s.stars > 0 ? ' · 별 ' + s.stars + '개' : (s.done > 0 ? ' · ' + s.done + '개 완료' : ' · 기록 없음'))));
 
       var num = document.createElement('span');
       num.className = 'd-num';
@@ -1674,7 +1732,7 @@
 
       var st = document.createElement('span');
       st.className = 'cal-stars';
-      st.textContent = s.stars > 0 ? '⭐' + s.stars : '';
+      st.textContent = s.stars > 0 ? '⭐' + s.stars : (restDay ? '🌙' : '');
 
       cell.appendChild(num);
       cell.appendChild(sticker);
@@ -2547,6 +2605,137 @@
     return block;
   }
 
+  /* ---------------- 부모님: 날짜별 미션 활성화/비활성화 ---------------- */
+  var dayToggleKey = '';
+  function toggleDateKey() { return dayToggleKey || todayKey(); }
+
+  function dayRelLabel(k) {
+    var d = parseKey(k);
+    var base = (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DOW[d.getDay()] + ')';
+    var now = new Date();
+    if (k === todayKey()) return '오늘 · ' + base;
+    if (k === keyOf(addDays(now, 1))) return '내일 · ' + base;
+    if (k === keyOf(addDays(now, -1))) return '어제 · ' + base;
+    return base;
+  }
+
+  function renderDayToggle() {
+    var list = $('dayToggleList');
+    if (!list) return;
+    var k = toggleDateKey();
+    var today = todayKey();
+    var input = $('dayToggleDate');
+    if (input) input.value = k;
+    var rel = $('dayToggleRel');
+    if (rel) rel.textContent = dayRelLabel(k);
+
+    var offCount = offCountOf(k);
+    var badge = $('dayToggleBadge');
+    if (badge) {
+      badge.hidden = offCount <= 0;
+      badge.textContent = offCount + '개 쉼';
+    }
+
+    list.textContent = '';
+    if (!state.missions.length) {
+      var empty = document.createElement('p');
+      empty.className = 'muted small';
+      empty.textContent = '미션이 없어요. 위의 오늘의 미션 관리에서 먼저 추가해 주세요.';
+      list.appendChild(empty);
+    }
+
+    state.missions.forEach(function (m) {
+      var on = !isOff(k, m.id);
+      var done = countOf(k, m.id) > 0;
+
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'dt-row' + (on ? '' : ' is-off');
+      row.setAttribute('role', 'switch');
+      row.setAttribute('aria-checked', on ? 'true' : 'false');
+      row.setAttribute('data-toggle-mission', m.id);
+      row.setAttribute('aria-label', m.label + ' ' + (on ? '켜짐' : '꺼짐') + ' — 눌러서 바꾸기');
+
+      var emoji = document.createElement('span');
+      emoji.className = 'dt-emoji';
+      emoji.textContent = m.emoji;
+
+      var label = document.createElement('span');
+      label.className = 'dt-label';
+      label.textContent = m.label;
+
+      row.appendChild(emoji);
+      row.appendChild(label);
+
+      if (done) {
+        var chip = document.createElement('span');
+        chip.className = 'dt-done';
+        chip.textContent = '✓ 완료';
+        row.appendChild(chip);
+      }
+
+      var stateTxt = document.createElement('span');
+      stateTxt.className = 'dt-state';
+      stateTxt.textContent = on ? '켜짐' : '꺼짐';
+      row.appendChild(stateTxt);
+
+      var sw = document.createElement('span');
+      sw.className = 'switch';
+      sw.setAttribute('aria-hidden', 'true');
+      sw.appendChild(document.createElement('i'));
+      row.appendChild(sw);
+
+      list.appendChild(row);
+    });
+
+    var allOff = $('dayToggleAllOff');
+    if (allOff) allOff.disabled = !state.missions.length || offCount >= state.missions.length;
+    var allOn = $('dayToggleAllOn');
+    if (allOn) allOn.disabled = offCount <= 0;
+  }
+
+  function afterDayToggleChange() {
+    save();
+    renderToday();
+    renderWeek();
+    renderBalance();
+    renderDayToggle();
+    var bo = $('backupOut');
+    if (bo && unlocked) bo.value = makeBackupCode();
+  }
+
+  function setMissionActive(k, id, on) {
+    var m = findMission(id);
+    if (!m) return;
+    if (!isOff(k, id) === on) return;
+    if (on) {
+      if (state.offDays[k]) {
+        delete state.offDays[k][id];
+        if (!Object.keys(state.offDays[k]).length) delete state.offDays[k];
+      }
+    } else {
+      if (!state.offDays[k]) state.offDays[k] = {};
+      state.offDays[k][id] = true;
+    }
+    // 오늘이면 진행률·모두 완료 보너스를 새 분모에 맞춰 계산해요. (지난 날의 별·완료 기록은 건드리지 않아요)
+    if (k === todayKey()) syncPerfect(k);
+    afterDayToggleChange();
+    toast(m.emoji + ' ' + m.label + ' · ' + (k === todayKey() ? '오늘' : dayRelLabel(k)) + (on ? ' 켜짐' : ' 꺼짐'));
+  }
+
+  function setAllMissionsActive(k, on) {
+    if (on) {
+      delete state.offDays[k];
+    } else {
+      if (!state.missions.length) return;
+      state.offDays[k] = {};
+      state.missions.forEach(function (m) { state.offDays[k][m.id] = true; });
+    }
+    if (k === todayKey()) syncPerfect(k);
+    afterDayToggleChange();
+    toast(on ? '기본대로 모든 미션을 켰어요.' : ((k === todayKey() ? '오늘' : dayRelLabel(k)) + '은 모두 쉬는 날로 했어요 🌙'));
+  }
+
   function renderParent() {
     renderBalance();
 
@@ -2673,6 +2862,7 @@
     }
 
     renderCharSlots();
+    renderDayToggle();
     $('backupOut').value = makeBackupCode();
     setSyncStatus(sync.status === 'off' ? 'connecting' : sync.status);
   }
@@ -2685,6 +2875,7 @@
       rewards: state.rewards,
       projects: state.projects,
       days: state.days,
+      offDays: state.offDays,
       log: state.log,
       pin: state.pin,
       wonPerStar: state.wonPerStar,
@@ -2908,6 +3099,40 @@
     });
 
     $('lockNow').addEventListener('click', lockParent);
+
+    // --- 날짜별 미션 활성화/비활성화 ---
+    $('dayTogglePrev').addEventListener('click', function () {
+      dayToggleKey = keyOf(addDays(parseKey(toggleDateKey()), -1));
+      renderDayToggle();
+    });
+    $('dayToggleNext').addEventListener('click', function () {
+      dayToggleKey = keyOf(addDays(parseKey(toggleDateKey()), 1));
+      renderDayToggle();
+    });
+    $('dayToggleToday').addEventListener('click', function () {
+      dayToggleKey = todayKey();
+      renderDayToggle();
+    });
+    $('dayToggleDate').addEventListener('change', function () {
+      var v = $('dayToggleDate').value;
+      if (/^\d{4}-\d{2}-\d{2}$/.test(v)) dayToggleKey = v;
+      else dayToggleKey = todayKey();
+      renderDayToggle();
+    });
+    $('dayToggleList').addEventListener('click', function (ev) {
+      var row = ev.target.closest('[data-toggle-mission]');
+      if (!row) return;
+      var on = row.getAttribute('aria-checked') === 'true';
+      setMissionActive(toggleDateKey(), row.getAttribute('data-toggle-mission'), !on);
+    });
+    $('dayToggleAllOff').addEventListener('click', function () {
+      if (this.disabled) return;
+      setAllMissionsActive(toggleDateKey(), false);
+    });
+    $('dayToggleAllOn').addEventListener('click', function () {
+      if (this.disabled) return;
+      setAllMissionsActive(toggleDateKey(), true);
+    });
 
     var charSlotsBox = $('charSlots');
     if (charSlotsBox) {
