@@ -33,8 +33,8 @@
   //   target 1  = 한 번에 달성 (예: 문제집 1권 다 풀기)
   //   target 10 = 10단계를 채우면 달성 (예: 동화책 10권 읽기)
   var DEFAULT_PROJECTS = [
-    { emoji: '📕', label: '문제집 1권 다 풀기', stars: 10, target: 1 },
-    { emoji: '📚', label: '동화책 10권 읽기', stars: 5, target: 10 }
+    { emoji: '📕', label: '문제집 1권 다 풀기', stars: 10, target: 1, unit: '권' },
+    { emoji: '📚', label: '동화책 10권 읽기', stars: 5, target: 10, unit: '권' }
   ];
   var MIN_PROJECT_STARS = 1;
   var MAX_PROJECT_STARS = 100;
@@ -104,7 +104,7 @@
     DEFAULT_PROJECTS.forEach(function (p, i) {
       st.projects.push({
         id: 'p' + (i + 1), emoji: p.emoji, label: p.label, stars: p.stars,
-        target: p.target, progress: 0, completedCount: 0, lastCompletedAt: ''
+        target: p.target, progress: 0, completedCount: 0, unit: p.unit || '', lastCompletedAt: ''
       });
     });
     return st;
@@ -171,14 +171,21 @@
       return p && typeof p.label === 'string';
     }).map(function (p, i) {
       var target = clamp(parseInt(p.target, 10) || 1, MIN_PROJECT_TARGET, MAX_PROJECT_TARGET);
+      var progress = clamp(parseInt(p.progress, 10) || 0, 0, target);
+      // 누적 완료 횟수 — 예전 데이터에 이 필드가 없으면 0이에요.
+      // 이미 완료(done)인데 필드가 없던 구데이터는 1회 완료로 안전하게 채워요.
+      var hasCount = p.completedCount !== undefined && p.completedCount !== null && p.completedCount !== '' && !isNaN(parseInt(p.completedCount, 10));
+      var completedCount = clamp(parseInt(p.completedCount, 10) || 0, 0, 9999);
+      if (progress >= target && !hasCount) completedCount = 1;
       return {
         id: typeof p.id === 'string' && p.id ? p.id : 'p' + (i + 1) + uid(),
         emoji: typeof p.emoji === 'string' && p.emoji ? p.emoji : '🎯',
         label: String(p.label).slice(0, 40),
         stars: clamp(parseInt(p.stars, 10) || 1, MIN_PROJECT_STARS, MAX_PROJECT_STARS),
         target: target,
-        progress: clamp(parseInt(p.progress, 10) || 0, 0, target),
-        completedCount: clamp(parseInt(p.completedCount, 10) || 0, 0, 9999),
+        progress: progress,
+        completedCount: completedCount,
+        unit: typeof p.unit === 'string' ? p.unit.trim().slice(0, 6) : '',
         lastCompletedAt: typeof p.lastCompletedAt === 'string' ? p.lastCompletedAt : ''
       };
     }) : out.projects;
@@ -1213,21 +1220,51 @@
   function projectWon(p) {
     return (parseInt(p.stars, 10) || 0) * state.wonPerStar;
   }
+  function projectCount(p) {
+    return Math.max(0, parseInt(p && p.completedCount, 10) || 0);
+  }
+  // 누적에 쓰는 단위 — 부모님이 정한 unit 이 먼저, 없으면 이름에서 자연스럽게 찾아요. (예: '문제집 1권 다 풀기' → 권)
+  function projectUnit(p) {
+    var u = p && typeof p.unit === 'string' ? p.unit.trim() : '';
+    if (u) return u;
+    var label = String((p && p.label) || '');
+    if (label.indexOf('권') >= 0) return '권';
+    if (label.indexOf('회') >= 0) return '회';
+    if (label.indexOf('개') >= 0) return '개';
+    return '';
+  }
+  // 지금까지 해낸 총량 = 완료한 회차 × 목표 단계 + 이번 회차 진행도
+  // (완료 상태에서는 진행도가 이미 그 회차에 포함되므로 0으로 더해요)
+  function projectTotal(p) {
+    var t = Math.max(1, parseInt(p.target, 10) || 1);
+    var inCycle = isProjectDone(p) ? 0 : Math.max(0, parseInt(p.progress, 10) || 0);
+    return projectCount(p) * t + inCycle;
+  }
+  // 카드에 보여 줄 누적 배지 문구
+  //   target 1  → 🏆 누적 2권 완료 (단위 없으면 2회)
+  //   target N  → 🏆 누적 123권 · 1회 완료 (단위 없으면 123단계)
+  function projectCountLabel(p) {
+    var unit = projectUnit(p);
+    var c = projectCount(p);
+    var t = Math.max(1, parseInt(p.target, 10) || 1);
+    if (t > 1) return '🏆 누적 ' + projectTotal(p) + (unit || '단계') + ' · ' + c + '회 완료';
+    return '🏆 누적 ' + c + (unit || '회') + ' 완료';
+  }
 
-  // 달성 적립 — 별·용돈·지갑 내역을 딱 한 번만 남겨요.
+  // 달성 적립 — 별·용돈·지갑 내역을 딱 한 번만 남기고 누적 완료 횟수를 1 늘려요.
   function awardProject(p) {
     p.progress = p.target;
-    p.completedCount = clamp((parseInt(p.completedCount, 10) || 0) + 1, 0, 9999);
+    p.completedCount = clamp(projectCount(p) + 1, 0, 9999);
     p.lastCompletedAt = todayKey();
     addLog(p.stars, 'project', todayKey(), p.id, p.label, p.stars * state.wonPerStar, state.wonPerStar, 0);
   }
 
-  function refreshProjectViews() {
+  function refreshProjectViews(skipParent) {
     renderBalance();
     renderToday();
     renderWeek();
     renderWallet();
-    if (unlocked) renderParent();
+    if (unlocked && !skipParent) renderParent();
   }
 
   // '달성하기' / 부모님의 '지금 완료' — 진행도와 상관없이 한 번에 완료
@@ -1264,7 +1301,8 @@
       }
     });
     if (idx >= 0) state.log.splice(idx, 1);
-    p.completedCount = Math.max(0, (parseInt(p.completedCount, 10) || 0) - 1);
+    // 이번 회차 완료로 올라갔던 누적 완료 횟수도 함께 되돌려요.
+    p.completedCount = Math.max(0, projectCount(p) - 1);
     p.progress = Math.max(0, p.target - 1);
     var last = '';
     state.log.forEach(function (e) { if (e.reason === 'project' && e.ref === p.id) last = e.date || last; });
@@ -1291,7 +1329,7 @@
 
     state.projects.forEach(function (p) {
       var done = isProjectDone(p);
-      var count = parseInt(p.completedCount, 10) || 0;
+      var unit = projectUnit(p);
 
       var card = document.createElement('div');
       card.className = 'project-card' + (done ? ' is-done' : '');
@@ -1329,7 +1367,7 @@
       } else if (p.target > 1) {
         var cnt = document.createElement('span');
         cnt.className = 'p-count';
-        cnt.textContent = p.progress + ' / ' + p.target;
+        cnt.textContent = p.progress + ' / ' + p.target + (unit ? unit : '');
         meta.appendChild(cnt);
       } else {
         var once = document.createElement('span');
@@ -1337,13 +1375,13 @@
         once.textContent = '한 번에 달성하는 목표';
         meta.appendChild(once);
       }
-      if (count > 0) {
-        var times = document.createElement('span');
-        times.className = 'p-times';
-        times.textContent = '지금까지 ' + count + '회 달성';
-        meta.appendChild(times);
-      }
       body.appendChild(meta);
+
+      // 누적 완료 배지 — 다시 도전해도 계속 쌓여요.
+      var total = document.createElement('div');
+      total.className = 'p-total';
+      total.textContent = projectCountLabel(p);
+      body.appendChild(total);
 
       if (p.target > 1) {
         var bar = document.createElement('div');
@@ -1357,11 +1395,11 @@
       var actions = document.createElement('div');
       actions.className = 'p-actions';
       if (done) {
-        actions.appendChild(projectBtn('p-btn', '🔄 다시 도전하기', 'predo', p.id, p.label + ' 다시 도전하기'));
+        actions.appendChild(projectBtn('p-btn', '🔄 다시 도전하기', 'predo', p.id, p.label + ' 다시 도전하기 (누적 완료 기록 유지)'));
         if (p.lastCompletedAt === todayKey()) {
           actions.appendChild(projectBtn('p-btn p-btn-ghost', '방금 완료 취소', 'pundo', p.id, p.label + ' 방금 받은 별 되돌리기'));
         }
-      } else if (p.target > 1) {
+      } else if (p.target > 1) { 
         actions.appendChild(projectBtn('p-btn p-btn-main', '+1 진행', 'padd', p.id, p.label + ' 한 단계 진행'));
         var sub = projectBtn('p-sub', '−1', 'psub', p.id, p.label + ' 한 단계 되돌리기');
         if (!(p.progress > 0)) sub.disabled = true;
@@ -1370,6 +1408,13 @@
         actions.appendChild(projectBtn('p-btn p-btn-main', '달성하기 ⭐' + p.stars, 'pdone', p.id, p.label + ' 달성 (+' + p.stars + '별)'));
       }
       body.appendChild(actions);
+
+      if (done) {
+        var keep = document.createElement('p');
+        keep.className = 'p-keep-note';
+        keep.textContent = '🔄 다시 도전해도 누적 완료 기록은 그대로 유지됩니다';
+        body.appendChild(keep);
+      }
 
       card.appendChild(emoji);
       card.appendChild(body);
@@ -1406,16 +1451,23 @@
   function onProjectRedo(id) {
     var p = findProject(id);
     if (!p) return;
+    var count = projectCount(p);
+    var unit = projectUnit(p);
+    var keepLine = p.target > 1
+      ? '🏆 지금까지 누적 ' + projectTotal(p) + (unit || '단계') + ' (' + count + '회 완료) 기록은 그대로 유지되고,'
+      : '🏆 지금까지 ' + count + (unit || '회') + ' 완료한 기록은 그대로 유지되고,';
     confirmDialog({
       title: '다시 도전할까요?',
-      body: '“' + p.label + '”\n진행도를 0으로 돌리고 다음 권·다음 회차를 시작해요.\n지금까지 ' + (parseInt(p.completedCount, 10) || 0) + '회 달성한 기록과 받은 별·용돈은 그대로예요.',
+      body: '“' + p.label + '”\n진행도를 0으로 돌리고 다음 권·다음 회차를 시작해요.\n' + keepLine + '\n받은 별·용돈도 그대로예요. 누적 완료 기록은 유지됩니다.',
       okText: '다시 도전'
     }).then(function (ok) {
       if (!ok) return;
+      // 완료 상태인데 누적 횟수가 비어 있던 구데이터는 초기화 전에 1회로 챙겨 둬요.
+      if (isProjectDone(p) && projectCount(p) === 0) p.completedCount = 1;
       p.progress = 0;
       save();
       refreshProjectViews();
-      toast('다시 도전! 0부터 다시 채워요.');
+      toast('다시 도전! 0부터 다시 채워요. 누적 완료 기록은 그대로예요.');
     });
   }
 
@@ -1424,7 +1476,7 @@
     if (!p) return;
     confirmDialog({
       title: '완료를 되돌릴까요?',
-      body: '“' + p.label + '”\n방금 받은 +' + p.stars + '⭐(' + wonText(projectWon(p)) + ')와 지갑 내역이 사라지고,\n진행도는 ' + Math.max(0, p.target - 1) + ' / ' + p.target + '로 돌아가요.',
+      body: '“' + p.label + '”\n방금 받은 +' + p.stars + '⭐(' + wonText(projectWon(p)) + ')와 지갑 내역이 사라지고,\n진행도는 ' + Math.max(0, p.target - 1) + ' / ' + p.target + '로 돌아가요.\n🏆 누적 완료 횟수도 1회 줄어들어요.',
       okText: '되돌리기', danger: true
     }).then(function (ok) {
       if (!ok) return;
@@ -2444,6 +2496,7 @@
   function projectEditRow(p) {
     var block = document.createElement('div');
     block.className = 'edit-block project-edit';
+    block.dataset.id = p.id;
 
     // 1줄: 이모지 · 목표 이름
     var row1 = document.createElement('div');
@@ -2523,16 +2576,91 @@
     row2.appendChild(saveBtn);
     row2.appendChild(delBtn);
 
-    // 3줄: 지금 상태 + 부모님용 완료/취소 버튼
+    // 3줄: 누적 완료 횟수 (부모님이 직접 확인·수정) + 단위
+    var rowCnt = document.createElement('div');
+    rowCnt.className = 'edit-row p-count-row';
+
+    var cLbl = document.createElement('span');
+    cLbl.className = 'p-edit-lbl';
+    cLbl.textContent = '🏆 누적 완료';
+
+    var cMinus = document.createElement('button');
+    cMinus.type = 'button';
+    cMinus.className = 'p-cnt-step';
+    cMinus.textContent = '−';
+    cMinus.setAttribute('aria-label', p.label + ' 누적 완료 1회 줄이기');
+
+    var cInput = document.createElement('input');
+    cInput.className = 'in in-num p-cnt-input';
+    cInput.type = 'number';
+    cInput.min = '0';
+    cInput.max = '9999';
+    cInput.step = '1';
+    cInput.value = String(projectCount(p));
+    cInput.setAttribute('aria-label', '누적 완료 횟수');
+
+    var cPlus = document.createElement('button');
+    cPlus.type = 'button';
+    cPlus.className = 'p-cnt-step';
+    cPlus.textContent = '+';
+    cPlus.setAttribute('aria-label', p.label + ' 누적 완료 1회 늘리기');
+
+    var cUnitTxt = document.createElement('span');
+    cUnitTxt.className = 'p-edit-lbl';
+    cUnitTxt.textContent = '회';
+
+    var uInput = document.createElement('input');
+    uInput.className = 'in in-unit p-unit-input';
+    uInput.type = 'text';
+    uInput.maxLength = 6;
+    uInput.value = p.unit || '';
+    uInput.placeholder = '단위(' + (projectUnit(p) || '회') + ')';
+    uInput.setAttribute('aria-label', '누적 단위 (예: 권)');
+
+    rowCnt.appendChild(cLbl);
+    rowCnt.appendChild(cMinus);
+    rowCnt.appendChild(cInput);
+    rowCnt.appendChild(cPlus);
+    rowCnt.appendChild(cUnitTxt);
+    rowCnt.appendChild(uInput);
+
+    // 4줄: 지금 상태 + 부모님용 완료/취소 버튼
     var row3 = document.createElement('div');
     row3.className = 'edit-row p-status-row';
 
     var done = isProjectDone(p);
     var status = document.createElement('span');
     status.className = 'p-edit-status';
-    status.textContent = (done ? '✅ 완료' : '진행 ' + p.progress + ' / ' + p.target) +
-      ' · 지금까지 ' + (parseInt(p.completedCount, 10) || 0) + '회 달성';
+    status.textContent = (done ? '✅ 완료' : '진행 ' + p.progress + ' / ' + p.target + (projectUnit(p) || '')) +
+      ' · ' + projectCountLabel(p);
     row3.appendChild(status);
+
+    // 누적 완료 횟수·단위를 바로 저장 (부모님이 이미 푼 권수를 맞출 수 있어요)
+    var applyCount = function (next) {
+      var n = clamp(parseInt(next, 10) || 0, 0, 9999);
+      p.completedCount = n;
+      p.unit = String(uInput.value || '').trim().slice(0, 6);
+      cInput.value = String(n);
+      uInput.placeholder = '단위(' + (projectUnit(p) || '회') + ')';
+      save();
+      refreshProjectViews(true);
+      status.textContent = (isProjectDone(p) ? '✅ 완료' : '진행 ' + p.progress + ' / ' + p.target + (projectUnit(p) || '')) +
+        ' · ' + projectCountLabel(p);
+      var bo = $('backupOut');
+      if (bo) bo.value = makeBackupCode();
+      var u = projectUnit(p) || '회';
+      var lastCode = u.charCodeAt(u.length - 1);
+      var particle = (lastCode >= 0xAC00 && lastCode <= 0xD7A3 && (lastCode - 0xAC00) % 28 === 0) ? '로' : '으로';
+      toast('🏆 누적 완료를 ' + n + u + particle + ' 저장했어요.');
+    };
+    cMinus.addEventListener('click', function () { applyCount(projectCount(p) - 1); });
+    cPlus.addEventListener('click', function () { applyCount(projectCount(p) + 1); });
+    cInput.addEventListener('change', function () {
+      var n = parseInt(cInput.value, 10);
+      if (isNaN(n) || n < 0) n = projectCount(p);
+      applyCount(n);
+    });
+    uInput.addEventListener('change', function () { applyCount(projectCount(p)); });
 
     if (done) {
       var undoBtn = document.createElement('button');
@@ -2601,6 +2729,7 @@
 
     block.appendChild(row1);
     block.appendChild(row2);
+    block.appendChild(rowCnt);
     block.appendChild(row3);
     return block;
   }
@@ -3193,6 +3322,7 @@
         target: clamp(target, MIN_PROJECT_TARGET, MAX_PROJECT_TARGET),
         progress: 0,
         completedCount: 0,
+        unit: '',
         lastCompletedAt: ''
       });
       save();
